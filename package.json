@@ -1,0 +1,33 @@
+{
+  "name": "m3e-monet-lab",
+  "version": "0.4.4",
+  "private": true,
+  "type": "module",
+  "description": "M3E Monet Theme Lab — a local-first Material 3 palette playground (M1).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:browser": "node scripts/browser-smoke.mjs"
+  },
+  "dependencies": {
+    "@material/material-color-utilities": "0.4.0",
+    "@material/web": "2.5.0",
+    "material-shapes-ts": "0.3.0"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "@types/node": "26.6.12",
+    "@types/pngjs": "6.0.5",
+    "fake-indexeddb": "6.2.4",
+    "happy-dom": "21.0.4",
+    "playwright": "1.57.0",
+    "pngjs": "7.0.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

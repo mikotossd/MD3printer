@@ -1,0 +1,93 @@
+category,in_npm_2_5_0,in_nightly_86a9ab8,tag,source_in_nightly,notes
+其他 Labs,no,yes,md-aria-accordion,labs/aria/accordion/md-aria-accordion.js,ARIA 基础原语，不是视觉控件
+其他 Labs,no,yes,md-aria-fieldset,labs/aria/menu/md-aria-fieldset.js,ARIA 基础原语，不是视觉控件
+其他 Labs,no,yes,md-aria-menubar,labs/aria/menu/md-aria-menubar.js,ARIA 基础原语，不是视觉控件
+其他 Labs,no,yes,md-aria-menuitem,labs/aria/menu/md-aria-menuitem.js,ARIA 基础原语，不是视觉控件
+其他 Labs,no,yes,md-aria-menulist,labs/aria/menu/md-aria-menulist.js,ARIA 基础原语，不是视觉控件
+其他 Labs,no,yes,md-aria-progress,labs/aria/progress/md-aria-progress.js,ARIA 基础原语，不是视觉控件
+其他 Labs,no,yes,md-aria-tab,labs/aria/tabs/md-aria-tab.js,ARIA 基础原语，不是视觉控件
+其他 Labs,no,yes,md-aria-tablist,labs/aria/tabs/md-aria-tablist.js,ARIA 基础原语，不是视觉控件
+其他 Labs,no,yes,md-aria-tabpanel,labs/aria/tabs/md-aria-tabpanel.js,ARIA 基础原语，不是视觉控件
+其他 Labs,no,yes,md-aria-toggle,labs/aria/buttons/md-aria-toggle.js,ARIA 基础原语，不是视觉控件
+MD3 stable,yes,yes,md-assist-chip,chips/assist-chip.js,
+其他 Labs,yes,yes,md-badge,labs/badge/badge.js,旧 Labs，不建议新增依赖
+MD3 stable,yes,yes,md-branded-fab,fab/branded-fab.js,
+MD3 stable,yes,yes,md-checkbox,checkbox/checkbox.js,
+MD3 stable,yes,yes,md-chip-set,chips/chip-set.js,
+MD3 stable,yes,yes,md-circular-progress,progress/circular-progress.js,
+MD3 stable,yes,yes,md-dialog,dialog/dialog.js,
+MD3 stable,yes,yes,md-divider,divider/divider.js,
+MD3 stable,yes,yes,md-elevated-button,button/elevated-button.js,
+其他 Labs,yes,yes,md-elevated-card,labs/card/elevated-card.js,旧 Labs，不建议新增依赖
+MD3 stable,yes,yes,md-elevation,elevation/elevation.js,
+MD3 stable,yes,yes,md-fab,fab/fab.js,
+MD3 stable,yes,yes,md-filled-button,button/filled-button.js,
+其他 Labs,yes,yes,md-filled-card,labs/card/filled-card.js,旧 Labs，不建议新增依赖
+MD3 stable,yes,yes,md-filled-field,field/filled-field.js,
+MD3 stable,yes,yes,md-filled-icon-button,iconbutton/filled-icon-button.js,
+MD3 stable,yes,yes,md-filled-select,select/filled-select.js,
+MD3 stable,yes,yes,md-filled-text-field,textfield/filled-text-field.js,
+MD3 stable,yes,yes,md-filled-tonal-button,button/filled-tonal-button.js,
+MD3 stable,yes,yes,md-filled-tonal-icon-button,iconbutton/filled-tonal-icon-button.js,
+MD3 stable,yes,yes,md-filter-chip,chips/filter-chip.js,
+MD3 stable,yes,yes,md-focus-ring,focus/md-focus-ring.js,
+MD3E Expressive Labs,no,yes,md-gb-app-bar,labs/gb/components/appbar/md-gb-app-bar.js,
+MD3E Expressive Labs,yes,yes,md-gb-badge,labs/gb/components/badge/md-gb-badge.js,
+MD3E Expressive Labs,yes,yes,md-gb-button,labs/gb/components/button/md-gb-button.js,
+MD3E Expressive Labs,no,yes,md-gb-button-group,labs/gb/components/buttongroup/md-gb-button-group.js,
+MD3E Expressive Labs,yes,yes,md-gb-card,labs/gb/components/card/md-gb-card.js,
+MD3E Expressive Labs,yes,yes,md-gb-checkbox,labs/gb/components/checkbox/md-gb-checkbox.js,
+MD3E Expressive Labs,no,yes,md-gb-chip,labs/gb/components/chip/md-gb-chip.js,
+MD3E Expressive Labs,yes,yes,md-gb-divider,labs/gb/components/divider/md-gb-divider.js,
+MD3E Expressive Labs,yes,yes,md-gb-fab,labs/gb/components/fab/md-gb-fab.js,
+MD3E Expressive Labs,yes,yes,md-gb-icon,labs/gb/styles/icon/md-gb-icon.js,Expressive 图标原语
+MD3E Expressive Labs,yes,yes,md-gb-icon-button,labs/gb/components/iconbutton/md-gb-icon-button.js,
+MD3E Expressive Labs,yes,yes,md-gb-list,labs/gb/components/list/md-gb-list.js,
+MD3E Expressive Labs,yes,yes,md-gb-list-item,labs/gb/components/list/md-gb-list-item.js,
+MD3E Expressive Labs,yes,yes,md-gb-menu,labs/gb/components/menu/md-gb-menu.js,
+MD3E Expressive Labs,yes,yes,md-gb-menu-group,labs/gb/components/menu/md-gb-menu-group.js,
+MD3E Expressive Labs,yes,yes,md-gb-menu-item,labs/gb/components/menu/md-gb-menu-item.js,
+MD3E Expressive Labs,no,yes,md-gb-nav-bar,labs/gb/components/navbar/md-gb-nav-bar.js,
+MD3E Expressive Labs,no,yes,md-gb-nav-bar-item,labs/gb/components/navbar/md-gb-nav-bar-item.js,
+MD3E Expressive Labs,no,yes,md-gb-nav-rail,labs/gb/components/navrail/md-gb-nav-rail.js,
+MD3E Expressive Labs,no,yes,md-gb-nav-rail-item,labs/gb/components/navrail/md-gb-nav-rail-item.js,
+MD3E Expressive Labs,yes,yes,md-gb-radio,labs/gb/components/radio/md-gb-radio.js,
+MD3E Expressive Labs,no,yes,md-gb-slider,labs/gb/components/slider/md-gb-slider.js,
+MD3E Expressive Labs,no,yes,md-gb-snackbar,labs/gb/components/snackbar/md-gb-snackbar.js,
+MD3E Expressive Labs,yes,yes,md-gb-split-button,labs/gb/components/splitbutton/md-gb-split-button.js,
+MD3E Expressive Labs,yes,yes,md-gb-switch,labs/gb/components/switch/md-gb-switch.js,
+MD3E Expressive Labs,no,yes,md-gb-tab,labs/gb/components/tabs/md-gb-tab.js,
+MD3E Expressive Labs,no,yes,md-gb-tabs,labs/gb/components/tabs/md-gb-tabs.js,
+MD3E Expressive Labs,no,yes,md-gb-toolbar,labs/gb/components/toolbar/md-gb-toolbar.js,
+MD3 stable,yes,yes,md-icon,icon/icon.js,
+MD3 stable,yes,yes,md-icon-button,iconbutton/icon-button.js,
+MD3 stable,yes,yes,md-input-chip,chips/input-chip.js,
+其他 Labs,yes,yes,md-item,labs/item/item.js,旧 Labs，不建议新增依赖
+MD3 stable,yes,yes,md-linear-progress,progress/linear-progress.js,
+MD3 stable,yes,yes,md-list,list/list.js,
+MD3 stable,yes,yes,md-list-item,list/list-item.js,
+MD3 stable,yes,yes,md-menu,menu/menu.js,
+MD3 stable,yes,yes,md-menu-item,menu/menu-item.js,
+其他 Labs,yes,yes,md-navigation-bar,labs/navigationbar/navigation-bar.js,旧 Labs，不建议新增依赖
+其他 Labs,yes,yes,md-navigation-drawer,labs/navigationdrawer/navigation-drawer.js,旧 Labs，不建议新增依赖
+其他 Labs,yes,yes,md-navigation-drawer-modal,labs/navigationdrawer/navigation-drawer-modal.js,旧 Labs，不建议新增依赖
+其他 Labs,yes,yes,md-navigation-tab,labs/navigationtab/navigation-tab.js,旧 Labs，不建议新增依赖
+MD3 stable,yes,yes,md-outlined-button,button/outlined-button.js,
+其他 Labs,yes,yes,md-outlined-card,labs/card/outlined-card.js,旧 Labs，不建议新增依赖
+MD3 stable,yes,yes,md-outlined-field,field/outlined-field.js,
+MD3 stable,yes,yes,md-outlined-icon-button,iconbutton/outlined-icon-button.js,
+其他 Labs,yes,yes,md-outlined-segmented-button,labs/segmentedbutton/outlined-segmented-button.js,旧 Labs，不建议新增依赖
+其他 Labs,yes,yes,md-outlined-segmented-button-set,labs/segmentedbuttonset/outlined-segmented-button-set.js,旧 Labs，不建议新增依赖
+MD3 stable,yes,yes,md-outlined-select,select/outlined-select.js,
+MD3 stable,yes,yes,md-outlined-text-field,textfield/outlined-text-field.js,
+MD3 stable,yes,yes,md-primary-tab,tabs/primary-tab.js,
+MD3 stable,yes,yes,md-radio,radio/radio.js,
+MD3 stable,yes,yes,md-ripple,ripple/ripple.js,
+MD3 stable,yes,yes,md-secondary-tab,tabs/secondary-tab.js,
+MD3 stable,yes,yes,md-select-option,select/select-option.js,
+MD3 stable,yes,yes,md-slider,slider/slider.js,
+MD3 stable,yes,yes,md-sub-menu,menu/sub-menu.js,
+MD3 stable,yes,yes,md-suggestion-chip,chips/suggestion-chip.js,
+MD3 stable,yes,yes,md-switch,switch/switch.js,
+MD3 stable,yes,yes,md-tabs,tabs/tabs.js,
+MD3 stable,yes,yes,md-text-button,button/text-button.js,

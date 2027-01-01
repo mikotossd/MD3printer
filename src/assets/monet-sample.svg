@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <title>Monet Morning — sample artwork</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F3D7FF"/>
+      <stop offset="0.42" stop-color="#FFC4A4"/>
+      <stop offset="1" stop-color="#FF946D"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1B9E98"/>
+      <stop offset="0.55" stop-color="#0A7083"/>
+      <stop offset="1" stop-color="#233D76"/>
+    </linearGradient>
+    <linearGradient id="ridge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6C53CD"/>
+      <stop offset="1" stop-color="#41338D"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FFF6B3" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#FFD64F" stop-opacity="0.65"/>
+      <stop offset="1" stop-color="#FFD64F" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <circle cx="858" cy="245" r="230" fill="url(#sunGlow)"/>
+  <circle cx="858" cy="245" r="112" fill="#FFE35A"/>
+  <path d="M0 415 C150 330 285 385 420 388 C590 391 700 310 850 360 C1000 410 1070 385 1200 405 L1200 560 L0 560Z" fill="#F4A4C1" opacity="0.55"/>
+  <path d="M0 510 C170 400 310 432 470 465 C610 494 710 400 870 435 C1020 468 1100 440 1200 470 L1200 640 L0 640Z" fill="url(#ridge)"/>
+  <path d="M0 580 C180 480 330 530 480 522 C650 513 780 465 930 502 C1060 534 1140 550 1200 560 L1200 690 L0 690Z" fill="#158C8A"/>
+  <rect x="0" y="560" width="1200" height="240" fill="url(#lake)"/>
+  <path d="M0 594 C200 608 360 580 540 590 C760 602 860 588 1050 596 C1110 599 1160 600 1200 596 L1200 616 C1000 610 840 624 660 614 C450 602 220 630 0 614Z" fill="#82E5D4" opacity="0.7"/>
+  <path d="M760 618 L940 618 L995 670 L710 670Z" fill="#FFD05A" opacity="0.8"/>
+  <path d="M820 680 L1050 680 L1090 728 L780 728Z" fill="#FF975C" opacity="0.8"/>
+  <path d="M100 600 C225 568 350 602 455 630 C565 659 680 650 790 620 C888 592 990 590 1080 612 L1080 650 C960 630 832 654 722 676 C580 704 445 686 328 656 C231 630 160 625 100 638Z" fill="#243F78" opacity="0.86"/>
+  <g fill="#FFD76A">
+    <circle cx="146" cy="165" r="7"/><circle cx="262" cy="116" r="5"/><circle cx="335" cy="214" r="4"/>
+    <circle cx="1090" cy="130" r="5"/><circle cx="985" cy="90" r="4"/><circle cx="1160" cy="250" r="4"/>
+  </g>
+  <g fill="#FAD4E3" opacity="0.92">
+    <ellipse cx="302" cy="276" rx="135" ry="31"/><ellipse cx="405" cy="246" rx="95" ry="24"/>
+    <ellipse cx="950" cy="365" rx="150" ry="30"/><ellipse cx="1080" cy="340" rx="95" ry="22"/>
+  </g>
+</svg>
