@@ -121,5 +121,4 @@ MD3printer/
 - **核心框架**：TypeScript + Vite
 - **设计与图形**：[`@material/web`](https://github.com/material-components/material-web)、[`@material/material-color-utilities`](https://github.com/material-foundation/material-color-utilities)、`material-shapes-ts`
 - **第三方许可**：详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
-- **历史记录**：仓库根目录中的早期调研笔记与里程碑文档保留作存档参考。
 - 本项目为非商业个人创意项目，非 Google 官方产品。
