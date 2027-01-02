@@ -1,15 +1,17 @@
+import { extractCdrImage, isCdrFile } from './cdr';
+
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 export const EXTRACT_EDGE = 384;
 export const THUMB_EDGE = 440;
-export const ACCEPT_ATTR = 'image/*,.png,.jpg,.jpeg,.jfif,.pjpeg,.webp,.svg,.gif,.avif,.bmp,.ico,.cur';
-export const SUPPORTED_FORMATS_LABEL = 'PNG、JPEG、WebP、SVG、GIF、AVIF、BMP、ICO';
+export const ACCEPT_ATTR = 'image/*,.png,.jpg,.jpeg,.jfif,.pjpeg,.webp,.svg,.cdr,.gif,.avif,.bmp,.ico,.cur';
+export const SUPPORTED_FORMATS_LABEL = 'PNG、JPEG、WebP、SVG、CDR、GIF、AVIF、BMP、ICO';
 
 const EXT_TO_MIME: Record<string, string> = {
   png: 'image/png', apng: 'image/apng', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', pjpeg: 'image/jpeg', pjp: 'image/jpeg',
-  webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon', cur: 'image/x-icon',
+  webp: 'image/webp', svg: 'image/svg+xml', cdr: 'application/x-cdr', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon', cur: 'image/x-icon',
 };
 
-export type ImageImportErrorCode = 'EMPTY' | 'TOO_LARGE' | 'NOT_IMAGE' | 'SVG_PARSE' | 'DECODE' | 'NO_PIXELS';
+export type ImageImportErrorCode = 'EMPTY' | 'TOO_LARGE' | 'NOT_IMAGE' | 'SVG_PARSE' | 'CDR_PARSE' | 'DECODE' | 'NO_PIXELS';
 
 export class ImageImportError extends Error {
   readonly code: ImageImportErrorCode;
@@ -28,6 +30,10 @@ export interface DecodedImageAsset {
   thumbDataUrl: string;
   fingerprint: string;
   mime: string;
+  /** Normalized SVG / extracted CDR preview blob to persist in IndexedDB. */
+  normalizedBlob?: Blob;
+  /** Optional informational toast for converted formats (e.g. CDR preview). */
+  notice?: string;
 }
 
 function extOf(name: string): string {
@@ -51,10 +57,20 @@ function looksLikeImage(file: File, mime: string): boolean {
 
 function parseLength(value: string | null): number | null {
   if (!value) return null;
-  const trimmed = value.trim();
+  const trimmed = value.trim().toLowerCase();
   if (!trimmed || trimmed.endsWith('%')) return null;
-  const number = parseFloat(trimmed);
-  return Number.isFinite(number) && number > 0 ? number : null;
+  const match = trimmed.match(/^([+-]?\d*\.?\d+(?:e[+-]?\d+)?)\s*(px|mm|cm|in|pt|pc)?$/);
+  if (!match) return null;
+  const num = parseFloat(match[1]);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  const unit = match[2] ?? 'px';
+  const factor = unit === 'mm' ? 3.7795275591
+    : unit === 'cm' ? 37.795275591
+    : unit === 'in' ? 96
+    : unit === 'pt' ? 1.3333333333
+    : unit === 'pc' ? 16
+    : 1;
+  return num * factor;
 }
 
 interface SanitizedSvg { svg: string; width: number; height: number; }
@@ -70,6 +86,9 @@ export function sanitizeSvgText(input: string): SanitizedSvg {
     throw new ImageImportError('SVG_PARSE', 'SVG 解析失败：请确认它是有效的 SVG 文件。');
   }
   const svg = doc.documentElement;
+  if (!svg.getAttribute('xmlns')) {
+    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  }
   doc.querySelectorAll('script,foreignObject,iframe,object,embed,audio,video').forEach((node) => node.remove());
   const allowed = /^(#|data:image\/)/i;
   for (const element of Array.from(svg.querySelectorAll('*'))) {
@@ -121,6 +140,7 @@ interface Drawable {
   source: CanvasImageSource;
   width: number;
   height: number;
+  normalizedBlob?: Blob;
   cleanup: () => void;
 }
 
@@ -131,7 +151,7 @@ async function loadDrawable(file: File, mime: string): Promise<Drawable> {
     const url = URL.createObjectURL(blob);
     try {
       const image = await loadHtmlImage(url);
-      return { source: image, width: Math.round(svg.width), height: Math.round(svg.height), cleanup: () => URL.revokeObjectURL(url) };
+      return { source: image, width: Math.round(svg.width), height: Math.round(svg.height), normalizedBlob: blob, cleanup: () => URL.revokeObjectURL(url) };
     } catch (error) {
       URL.revokeObjectURL(url);
       throw error;
@@ -189,16 +209,36 @@ async function sha256Hex(buffer: ArrayBuffer): Promise<string> {
 export async function readImageFile(file: File): Promise<DecodedImageAsset> {
   if (!file.size) throw new ImageImportError('EMPTY', '这个文件是空的。');
   if (file.size > MAX_FILE_BYTES) throw new ImageImportError('TOO_LARGE', '图片超过 20 MB，请先压缩后再试。');
-  const mime = mimeOf(file);
-  if (!looksLikeImage(file, mime)) {
+  const rawMime = mimeOf(file);
+  const cdrMode = isCdrFile(file);
+  if (!cdrMode && !looksLikeImage(file, rawMime)) {
     throw new ImageImportError('NOT_IMAGE', '这不是图片文件。支持 ' + SUPPORTED_FORMATS_LABEL + '，也接受浏览器能解码的其它图片格式。');
   }
 
   const bytes = await file.arrayBuffer();
   const fingerprint = await sha256Hex(bytes);
+
+  let effectiveFile = file;
+  let mime = rawMime;
+  let normalizedBlob: Blob | undefined;
+  let notice: string | undefined;
+
+  if (cdrMode) {
+    try {
+      const extracted = await extractCdrImage(new Uint8Array(bytes));
+      mime = extracted.mime;
+      normalizedBlob = extracted.blob;
+      notice = extracted.notice;
+      const ext = mime === 'image/svg+xml' ? 'svg' : mime === 'image/png' ? 'png' : mime === 'image/jpeg' ? 'jpg' : 'bmp';
+      effectiveFile = new File([extracted.blob], file.name.replace(/\.cdr$/i, '') + '.' + ext, { type: mime });
+    } catch (error) {
+      throw new ImageImportError('CDR_PARSE', error instanceof Error ? error.message : 'CDR 文件解析失败。');
+    }
+  }
+
   let drawable: Drawable;
   try {
-    drawable = await loadDrawable(file, mime);
+    drawable = await loadDrawable(effectiveFile, mime);
   } catch (error) {
     if (error instanceof ImageImportError) throw error;
     throw new ImageImportError('DECODE', '无法读取这张图片。支持 ' + SUPPORTED_FORMATS_LABEL + '，也接受浏览器能解码的其它图片格式。');
@@ -212,7 +252,16 @@ export async function readImageFile(file: File): Promise<DecodedImageAsset> {
     const thumbCanvas = drawToCanvas(drawable.source, drawable.width, drawable.height, THUMB_EDGE);
     let thumbDataUrl = thumbCanvas.toDataURL('image/webp', 0.92);
     if (!thumbDataUrl.startsWith('data:image/webp')) thumbDataUrl = thumbCanvas.toDataURL('image/png');
-    return { width: drawable.width, height: drawable.height, rgba, thumbDataUrl, fingerprint, mime };
+    return {
+      width: drawable.width,
+      height: drawable.height,
+      rgba,
+      thumbDataUrl,
+      fingerprint,
+      mime,
+      normalizedBlob: drawable.normalizedBlob ?? normalizedBlob,
+      notice,
+    };
   } finally {
     drawable.cleanup();
   }

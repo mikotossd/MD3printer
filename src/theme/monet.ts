@@ -46,14 +46,30 @@ function seededRandom(seed: number): () => number {
  * Runs in a Web Worker and in the main-thread fallback; no DOM dependencies.
  */
 export function extractSeedsFromRgba(rgba: Uint8ClampedArray, desired = MAX_SEEDS): SeedExtraction {
-  const pixels: number[] = [];
+  const allPixels: number[] = [];
+  const foregroundPixels: number[] = [];
   for (let i = 0; i + 3 < rgba.length; i += 4) {
     if (rgba[i + 3] !== 255) continue;
-    pixels.push(argbFromRgb(rgba[i], rgba[i + 1], rgba[i + 2]));
+    const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
+    const argb = argbFromRgb(r, g, b);
+    allPixels.push(argb);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const spread = max - min;
+    const isNearWhiteBg = r > 238 && g > 238 && b > 238 && spread < 18;
+    const isNearBlackBg = r < 14 && g < 14 && b < 14 && spread < 18;
+    if (!isNearWhiteBg && !isNearBlackBg) {
+      foregroundPixels.push(argb);
+    }
   }
-  if (!pixels.length) {
+  if (!allPixels.length) {
     return { seeds: [DEFAULT_SEED], fallback: true, fallbackReason: 'transparent' };
   }
+
+  // Filter out pure white/black backdrop pixels when meaningful subject pixels exist.
+  const pixels = foregroundPixels.length >= Math.max(64, Math.floor(allPixels.length * 0.03))
+    ? foregroundPixels
+    : allPixels;
 
   // Very large photos are sampled deterministically; the input is already downscaled in image.ts.
   const sampled = pixels.length > MAX_PIXELS_FOR_QUANTIZE ? pixels.filter((_, i) => i % Math.ceil(pixels.length / MAX_PIXELS_FOR_QUANTIZE) === 0) : pixels;
@@ -95,9 +111,9 @@ export function describeSeed(argb: number): string {
   let family: string;
   if (hue < 20) family = '偏红的珊瑚';
   else if (hue < 50) family = '暖橙';
-  else if (hue < 75) family = '金黄';
-  else if (hue < 110) family = '嫩绿';
-  else if (hue < 160) family = '草绿';
+  else if (hue < 108) family = '金黄';
+  else if (hue < 135) family = '嫩绿';
+  else if (hue < 165) family = '草绿';
   else if (hue < 195) family = '青绿';
   else if (hue < 225) family = '青蓝';
   else if (hue < 255) family = '偏冷的蓝';

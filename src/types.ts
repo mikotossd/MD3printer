@@ -38,7 +38,17 @@ export interface SourceRecord {
   replacedAt?: number;
 }
 
-export type Paint = { kind: 'role'; role: string } | { kind: 'custom'; hex: string };
+export type NonePaint = { kind: 'none' };
+export type SolidPaint = { kind: 'role'; role: string } | { kind: 'custom'; hex: string };
+export interface GradientPaint {
+  kind: 'gradient';
+  gradientType: 'linear' | 'radial';
+  /** Degrees clockwise from left-to-right (0 = horizontal, 90 = top-to-bottom, 135 = diagonal). */
+  angle: number;
+  from: SolidPaint;
+  to: SolidPaint;
+}
+export type Paint = SolidPaint | GradientPaint | NonePaint;
 
 export interface LayerBase {
   id: string;
@@ -63,6 +73,8 @@ export interface LayerBase {
   shadowBlur?: number;
   shadowOffsetX?: number;
   shadowOffsetY?: number;
+  shadowColor?: string;
+  shadowOpacity?: number;
 }
 
 export interface TextLayer extends LayerBase {
@@ -71,6 +83,9 @@ export interface TextLayer extends LayerBase {
   fontFamily: string;
   fontSize: number;
   fontWeight: number;
+  fontStyle?: 'normal' | 'italic';
+  underline?: boolean;
+  letterSpacing?: number;
   lineHeight: number;
   textAlign: 'left' | 'center' | 'right';
   color: Paint;
@@ -95,6 +110,38 @@ export interface ShapeLayer extends LayerBase {
 }
 
 export type ImageFit = 'contain' | 'cover' | 'stretch';
+export type ImageBlendMode = 'source-over' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten';
+
+export interface ImageChromaKey {
+  enabled: boolean;
+  /** Target key color in #RRGGBB format. */
+  color: string;
+  /** 0..100 distance tolerance around key color. */
+  tolerance: number;
+  /** 0..100 edge feather / smoothstep width. */
+  softness: number;
+  /** 0..100 color despill strength on semi-transparent edges. */
+  despill: number;
+  /** Flood-fill only from image borders to preserve interior highlights. */
+  contiguous: boolean;
+}
+
+export interface ImageAdjustments {
+  /** -100..100 */
+  brightness: number;
+  /** -100..100 */
+  contrast: number;
+  /** -100..100 */
+  saturation: number;
+  /** -180..180 degrees */
+  hue: number;
+  /** -100..100 (negative = cool, positive = warm) */
+  temperature: number;
+  /** -100..100 */
+  exposure: number;
+  grayscale?: boolean;
+  invert?: boolean;
+}
 
 export interface ImageCrop {
   /** Normalised source rectangle (0..1): which part of the original image is kept. */
@@ -108,10 +155,18 @@ export interface ImageLayer extends LayerBase {
   imageFit: ImageFit;
   cornerRadius: number;
   crop?: ImageCrop | null;
+  /** Optional shape mask (basic-* or MD3 Expressive MaterialShape name). */
+  maskShape?: string | null;
   /** Optional frame stroke around the clipped image. */
   stroke?: Paint | null;
   strokeWidth?: number;
   strokeStyle?: StrokeStyle;
+  /** Canvas compositing blend mode. */
+  blendMode?: ImageBlendMode;
+  /** Non-destructive chroma key / background removal. */
+  chromaKey?: ImageChromaKey | null;
+  /** Non-destructive color & tone adjustments. */
+  adjustments?: ImageAdjustments | null;
 }
 
 export interface PathLayer extends LayerBase {

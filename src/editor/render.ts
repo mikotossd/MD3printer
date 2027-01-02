@@ -1,6 +1,19 @@
-import type { ArtDocument, ImageLayer, Layer, ShapeLayer, TextLayer } from '../types';
-import { layerRotation, layerWorldBounds, paintHex, rotatePoint, type ResizeHandle, type Bounds } from './model';
+import type { ArtDocument, ImageLayer, Layer, Paint, ShapeLayer, TextLayer } from '../types';
+import { layerRotation, layerWorldBounds, paintHex, rotatePoint, solidPaintHex, type ResizeHandle, type Bounds } from './model';
+import { resolveFontStack } from './fonts';
+import { getProcessedImage } from './image-fx';
 import { MaterialShapes, roundedPolygonToPath, type MaterialShapeName } from 'material-shapes-ts';
+
+export interface PaintArtworkOptions { exportMode?: boolean; }
+
+function hexToRgba(hex: string | undefined, alpha: number): string {
+  const raw = (hex ?? '#000000').trim().replace(/^#/, '');
+  const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
+  const r = /^[0-9a-fA-F]{6}$/.test(full) ? parseInt(full.slice(0, 2), 16) : 0;
+  const g = /^[0-9a-fA-F]{6}$/.test(full) ? parseInt(full.slice(2, 4), 16) : 0;
+  const b = /^[0-9a-fA-F]{6}$/.test(full) ? parseInt(full.slice(4, 6), 16) : 0;
+  return `rgba(${r}, ${g}, ${b}, ${clamp(alpha, 0, 1)})`;
+}
 
 export interface ViewState { scale: number; offsetX: number; offsetY: number; fit: boolean; }
 export interface ScreenRect { x: number; y: number; width: number; height: number; }
@@ -18,21 +31,67 @@ function getMeasureContext(): CanvasRenderingContext2D | null {
 
 function clamp(value: number, min: number, max: number): number { return Math.min(max, Math.max(min, value)); }
 
-export function fontString(layer: Pick<TextLayer, 'fontFamily' | 'fontSize' | 'fontWeight'>): string {
-  return layer.fontWeight + ' ' + layer.fontSize + 'px "' + layer.fontFamily + '", "Noto Sans SC", "Microsoft YaHei", sans-serif';
+export function fontString(layer: Pick<TextLayer, 'fontFamily' | 'fontSize' | 'fontWeight' | 'fontStyle'>): string {
+  const style = layer.fontStyle === 'italic' ? 'italic ' : '';
+  return style + layer.fontWeight + ' ' + layer.fontSize + 'px ' + resolveFontStack(layer.fontFamily);
 }
 
-export function wrapText(layer: Pick<TextLayer, 'text' | 'width' | 'fontFamily' | 'fontSize' | 'fontWeight'>, context = getMeasureContext()): string[] {
+export function resolvePaintStyle(
+  ctx: CanvasRenderingContext2D,
+  paint: Paint,
+  tokens: Record<string, string>,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): string | CanvasGradient {
+  if (paint.kind !== 'gradient') return paintHex(paint, tokens);
+  const fromColor = solidPaintHex(paint.from, tokens);
+  const toColor = solidPaintHex(paint.to, tokens);
+  if (typeof ctx.createLinearGradient !== 'function' || typeof ctx.createRadialGradient !== 'function') {
+    return fromColor;
+  }
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+  if (paint.gradientType === 'radial') {
+    const r = Math.max(width, height) * 0.65;
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(0.001, r));
+    grad.addColorStop(0, fromColor);
+    grad.addColorStop(1, toColor);
+    return grad;
+  }
+  const rad = (paint.angle * Math.PI) / 180;
+  const dx = Math.cos(rad);
+  const dy = Math.sin(rad);
+  const halfSpan = (Math.abs(dx) * width + Math.abs(dy) * height) / 2;
+  const grad = ctx.createLinearGradient(cx - dx * halfSpan, cy - dy * halfSpan, cx + dx * halfSpan, cy + dy * halfSpan);
+  grad.addColorStop(0, fromColor);
+  grad.addColorStop(1, toColor);
+  return grad;
+}
+
+function measureLineWidth(ctx: CanvasRenderingContext2D, text: string, letterSpacing: number): number {
+  const base = ctx.measureText(text).width;
+  if (!letterSpacing || text.length <= 1) return base;
+  if ('letterSpacing' in ctx) return base;
+  return Math.max(0, base + letterSpacing * (text.length - 1));
+}
+
+export function wrapText(layer: Pick<TextLayer, 'text' | 'width' | 'fontFamily' | 'fontSize' | 'fontWeight' | 'fontStyle' | 'letterSpacing'>, context = getMeasureContext()): string[] {
   if (!context) return fallbackWrap(layer.text, layer.width, layer.fontSize);
+  const spacing = layer.letterSpacing ?? 0;
   context.save();
   context.font = fontString(layer);
+  if ('letterSpacing' in context) {
+    (context as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = spacing + 'px';
+  }
   const lines: string[] = [];
   for (const paragraph of layer.text.split('\n')) {
     if (paragraph === '') { lines.push(''); continue; }
     let current = '';
     for (const char of Array.from(paragraph)) {
       const candidate = current + char;
-      if (current && context.measureText(candidate).width > layer.width) {
+      if (current && measureLineWidth(context, candidate, spacing) > layer.width) {
         lines.push(current);
         current = char.trimStart();
       } else {
@@ -55,8 +114,9 @@ function fallbackWrap(text: string, width: number, fontSize: number): string[] {
   return lines;
 }
 
-export function textLayerHeight(layer: Pick<TextLayer, 'text' | 'width' | 'fontFamily' | 'fontSize' | 'fontWeight' | 'lineHeight'>): number {
-  return Math.max(layer.fontSize, wrapText(layer).length * layer.fontSize * layer.lineHeight);
+export function textLayerHeight(layer: Pick<TextLayer, 'text' | 'width' | 'fontFamily' | 'fontSize' | 'fontWeight' | 'fontStyle' | 'letterSpacing' | 'lineHeight'>): number {
+  const lines = wrapText(layer).length;
+  return Math.max(layer.fontSize, Math.ceil(lines * layer.fontSize * layer.lineHeight + layer.fontSize * 0.16));
 }
 
 export function roundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number): void {
@@ -80,14 +140,20 @@ function drawTextLayer(ctx: CanvasRenderingContext2D, layer: TextLayer, tokens: 
   ctx.rect(layer.x, layer.y, layer.width, layer.height);
   ctx.clip();
   ctx.font = fontString(layer);
-  ctx.fillStyle = paintHex(layer.color, tokens);
+  const spacing = layer.letterSpacing ?? 0;
+  if ('letterSpacing' in ctx) {
+    (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = spacing + 'px';
+  }
+  ctx.fillStyle = resolvePaintStyle(ctx, layer.color, tokens, layer.x, layer.y, layer.width, layer.height);
   ctx.textBaseline = 'top';
   ctx.textAlign = layer.textAlign;
   const lines = wrapText(layer);
   const anchorX = layer.textAlign === 'center' ? layer.x + layer.width / 2 : layer.textAlign === 'right' ? layer.x + layer.width : layer.x;
   const hasStroke = Boolean(layer.stroke && (layer.strokeWidth ?? 0) > 0);
   if (hasStroke) {
-    const width = layer.strokeWidth ?? 0; ctx.strokeStyle = paintHex(layer.stroke!, tokens); ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.setLineDash([]); ctx.lineCap = 'round';
+    const width = layer.strokeWidth ?? 0;
+    ctx.strokeStyle = resolvePaintStyle(ctx, layer.stroke!, tokens, layer.x, layer.y, layer.width, layer.height);
+    ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.setLineDash([]); ctx.lineCap = 'round';
     if (layer.strokeStyle === 'dashed') { ctx.lineCap = 'butt'; ctx.setLineDash([width * 3, width * 2]); }
     else if (layer.strokeStyle === 'dotted') ctx.setLineDash([0.1, width * 2]);
   }
@@ -95,6 +161,26 @@ function drawTextLayer(ctx: CanvasRenderingContext2D, layer: TextLayer, tokens: 
     const y = layer.y + index * layer.fontSize * layer.lineHeight;
     ctx.fillText(line, anchorX, y);
     if (hasStroke) ctx.strokeText(line, anchorX, y);
+    if (layer.underline && line.length > 0) {
+      const lineW = measureLineWidth(ctx, line, spacing);
+      const ux = layer.textAlign === 'center' ? anchorX - lineW / 2 : layer.textAlign === 'right' ? anchorX - lineW : anchorX;
+      const uy = y + layer.fontSize * 0.96;
+      const prevStroke = ctx.strokeStyle;
+      const prevWidth = ctx.lineWidth;
+      const prevDash = ctx.getLineDash?.() ?? [];
+      ctx.save();
+      ctx.strokeStyle = resolvePaintStyle(ctx, layer.color, tokens, layer.x, layer.y, layer.width, layer.height);
+      ctx.lineWidth = Math.max(1.5, layer.fontSize * 0.06);
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(ux, uy);
+      ctx.lineTo(ux + lineW, uy);
+      ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = prevStroke;
+      ctx.lineWidth = prevWidth;
+      if (ctx.setLineDash) ctx.setLineDash(prevDash);
+    }
   });
   ctx.restore();
 }
@@ -133,49 +219,74 @@ function strokeShapeLayerPath(ctx: CanvasRenderingContext2D, layer: ShapeLayer, 
   if (path) ctx.stroke(path); else ctx.stroke();
 }
 function drawBasicShapeLayer(ctx: CanvasRenderingContext2D, layer: ShapeLayer, tokens: Record<string, string>): void {
-  const name = layer.shapeName ?? ''; const color = paintHex(layer.fill, tokens);
-  if (name === 'basic-rect' || name === 'basic-roundrect') { roundedRectPath(ctx, layer.x, layer.y, layer.width, layer.height, layer.cornerRadius); ctx.fillStyle = color; ctx.fill(); strokeShapeLayerPath(ctx, layer, tokens); return; }
-  if (name === 'basic-ellipse') { ctx.beginPath(); ctx.ellipse(layer.x + layer.width / 2, layer.y + layer.height / 2, layer.width / 2, layer.height / 2, 0, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); strokeShapeLayerPath(ctx, layer, tokens); return; }
+  const name = layer.shapeName ?? '';
+  const noFill = layer.fill.kind === 'none';
+  const paintStyle = noFill ? 'transparent' : resolvePaintStyle(ctx, layer.fill, tokens, layer.x, layer.y, layer.width, layer.height);
+  if (name === 'basic-rect' || name === 'basic-roundrect') { roundedRectPath(ctx, layer.x, layer.y, layer.width, layer.height, layer.cornerRadius); if (!noFill) { ctx.fillStyle = paintStyle; ctx.fill(); } strokeShapeLayerPath(ctx, layer, tokens); return; }
+  if (name === 'basic-ellipse') { ctx.beginPath(); ctx.ellipse(layer.x + layer.width / 2, layer.y + layer.height / 2, layer.width / 2, layer.height / 2, 0, 0, Math.PI * 2); if (!noFill) { ctx.fillStyle = paintStyle; ctx.fill(); } strokeShapeLayerPath(ctx, layer, tokens); return; }
   if (name === 'basic-line' || name === 'basic-arrow' || name === 'basic-curve') {
-    const x = layer.x, y = layer.y, w = layer.width, h = layer.height; ctx.strokeStyle = color; ctx.lineWidth = Math.max(4, Math.min(w, h) * 0.09); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+    const x = layer.x, y = layer.y, w = layer.width, h = layer.height; ctx.strokeStyle = noFill ? (tokens.primary ?? '#6750a4') : paintHex(layer.fill, tokens); ctx.lineWidth = Math.max(4, Math.min(w, h) * 0.09); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
     if (name === 'basic-line') { ctx.moveTo(x + w * 0.06, y + h * 0.5); ctx.lineTo(x + w * 0.94, y + h * 0.5); ctx.stroke(); }
     else if (name === 'basic-arrow') { ctx.moveTo(x + w * 0.06, y + h * 0.5); ctx.lineTo(x + w * 0.94, y + h * 0.5); ctx.moveTo(x + w * 0.66, y + h * 0.26); ctx.lineTo(x + w * 0.94, y + h * 0.5); ctx.lineTo(x + w * 0.66, y + h * 0.74); ctx.stroke(); }
     else { ctx.moveTo(x + w * 0.05, y + h * 0.55); ctx.bezierCurveTo(x + w * 0.24, y + h * 0.12, x + w * 0.42, y + h * 0.88, x + w * 0.6, y + h * 0.5); ctx.bezierCurveTo(x + w * 0.72, y + h * 0.26, x + w * 0.84, y + h * 0.35, x + w * 0.95, y + h * 0.5); ctx.stroke(); }
     return;
   }
   const pathData = basicShapePathData(name);
-  if (pathData && typeof Path2D !== 'undefined') { const path = new Path2D(pathData); ctx.save(); ctx.translate(layer.x, layer.y); ctx.scale(layer.width, layer.height); ctx.fillStyle = color; ctx.fill(path); strokeShapeLayerPath(ctx, layer, tokens, 1 / Math.min(layer.width, layer.height), path); ctx.restore(); }
-  else { roundedRectPath(ctx, layer.x, layer.y, layer.width, layer.height, Math.min(layer.width, layer.height) * 0.25); ctx.fillStyle = color; ctx.fill(); strokeShapeLayerPath(ctx, layer, tokens); }
+  if (pathData && typeof Path2D !== 'undefined') { const path = new Path2D(pathData); ctx.save(); ctx.translate(layer.x, layer.y); ctx.scale(layer.width, layer.height); if (!noFill) { ctx.fillStyle = resolvePaintStyle(ctx, layer.fill, tokens, 0, 0, 1, 1); ctx.fill(path); } strokeShapeLayerPath(ctx, layer, tokens, 1 / Math.min(layer.width, layer.height), path); ctx.restore(); }
+  else { roundedRectPath(ctx, layer.x, layer.y, layer.width, layer.height, Math.min(layer.width, layer.height) * 0.25); if (!noFill) { ctx.fillStyle = paintStyle; ctx.fill(); } strokeShapeLayerPath(ctx, layer, tokens); }
 }
 function drawShapeLayer(ctx: CanvasRenderingContext2D, layer: ShapeLayer, tokens: Record<string, string>): void {
+  const noFill = layer.fill.kind === 'none';
   ctx.save();
-  ctx.fillStyle = paintHex(layer.fill, tokens);
+  if (!noFill) ctx.fillStyle = resolvePaintStyle(ctx, layer.fill, tokens, layer.x, layer.y, layer.width, layer.height);
   if (layer.kind === 'ellipse') {
     ctx.beginPath();
     ctx.ellipse(layer.x + layer.width / 2, layer.y + layer.height / 2, layer.width / 2, layer.height / 2, 0, 0, Math.PI * 2);
-    ctx.fill(); strokeShapeLayerPath(ctx, layer, tokens);
+    if (!noFill) ctx.fill(); strokeShapeLayerPath(ctx, layer, tokens);
   } else if (layer.kind === 'shape') {
     if (layer.shapeName?.startsWith('basic-')) { drawBasicShapeLayer(ctx, layer, tokens); ctx.restore(); return; }
     const pathData = getMaterialShapePathData(layer.shapeName ?? 'Circle');
     if (pathData && typeof Path2D !== 'undefined') {
       const path = new Path2D(pathData);
-      ctx.save(); ctx.translate(layer.x, layer.y); ctx.scale(layer.width, layer.height); ctx.fill(path); strokeShapeLayerPath(ctx, layer, tokens, 1 / Math.min(layer.width, layer.height), path); ctx.restore();
+      ctx.save(); ctx.translate(layer.x, layer.y); ctx.scale(layer.width, layer.height);
+      if (!noFill) { ctx.fillStyle = resolvePaintStyle(ctx, layer.fill, tokens, 0, 0, 1, 1); ctx.fill(path); }
+      strokeShapeLayerPath(ctx, layer, tokens, 1 / Math.min(layer.width, layer.height), path); ctx.restore();
     } else if (pathData) {
       // For non-browser test contexts without Path2D: keep the layer measurable and visible as a rounded box.
-      roundedRectPath(ctx, layer.x, layer.y, layer.width, layer.height, Math.min(layer.width, layer.height) * 0.25); ctx.fill(); strokeShapeLayerPath(ctx, layer, tokens);
+      roundedRectPath(ctx, layer.x, layer.y, layer.width, layer.height, Math.min(layer.width, layer.height) * 0.25); if (!noFill) ctx.fill(); strokeShapeLayerPath(ctx, layer, tokens);
     }
   } else {
     roundedRectPath(ctx, layer.x, layer.y, layer.width, layer.height, layer.cornerRadius);
-    ctx.fill(); strokeShapeLayerPath(ctx, layer, tokens);
+    if (!noFill) ctx.fill(); strokeShapeLayerPath(ctx, layer, tokens);
   }
   ctx.restore();
 }
 
-function drawImageLayer(ctx: CanvasRenderingContext2D, layer: ImageLayer, tokens: Record<string, string>, getImage: ImageResolver): void {
-  const image = getImage(layer.sourceId);
+export function getShapeMaskPathData(name: string): string | null {
+  if (name.startsWith('basic-')) return basicShapePathData(name);
+  return getMaterialShapePathData(name);
+}
+
+function drawImageLayer(ctx: CanvasRenderingContext2D, layer: ImageLayer, tokens: Record<string, string>, getImage: ImageResolver, options?: PaintArtworkOptions): void {
+  const rawImage = getImage(layer.sourceId);
+  const image = rawImage ? getProcessedImage(layer.sourceId, rawImage, layer, options?.exportMode ? 4096 : 1200) : null;
+  const maskData = layer.maskShape ? getShapeMaskPathData(layer.maskShape) : null;
+  const maskPath = maskData && typeof Path2D !== 'undefined' ? new Path2D(maskData) : null;
+
   ctx.save();
-  roundedRectPath(ctx, layer.x, layer.y, layer.width, layer.height, layer.cornerRadius);
-  ctx.clip();
+  if (layer.blendMode && layer.blendMode !== 'source-over') {
+    ctx.globalCompositeOperation = layer.blendMode;
+  }
+  if (maskPath) {
+    ctx.translate(layer.x, layer.y);
+    ctx.scale(layer.width, layer.height);
+    ctx.clip(maskPath);
+    ctx.scale(1 / Math.max(1, layer.width), 1 / Math.max(1, layer.height));
+    ctx.translate(-layer.x, -layer.y);
+  } else {
+    roundedRectPath(ctx, layer.x, layer.y, layer.width, layer.height, layer.cornerRadius);
+    ctx.clip();
+  }
   if (image && image.width > 0 && image.height > 0) {
     const fit = layer.imageFit ?? 'contain';
     const crop = layer.crop ?? { x: 0, y: 0, width: 1, height: 1 };
@@ -192,9 +303,29 @@ function drawImageLayer(ctx: CanvasRenderingContext2D, layer: ImageLayer, tokens
   }
   ctx.restore();
   if (layer.stroke && (layer.strokeWidth ?? 0) > 0) {
-    const width = layer.strokeWidth ?? 0; ctx.save(); roundedRectPath(ctx, layer.x, layer.y, layer.width, layer.height, layer.cornerRadius); ctx.strokeStyle = paintHex(layer.stroke, tokens); ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.setLineDash([]); ctx.lineCap = 'round';
-    if (layer.strokeStyle === 'dashed') { ctx.lineCap = 'butt'; ctx.setLineDash([width * 3, width * 2]); } else if (layer.strokeStyle === 'dotted') ctx.setLineDash([0.1, width * 2]);
-    ctx.stroke(); ctx.restore();
+    const width = layer.strokeWidth ?? 0;
+    ctx.save();
+    ctx.strokeStyle = paintHex(layer.stroke, tokens);
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([]);
+    ctx.lineCap = 'round';
+    if (maskPath) {
+      const scale = Math.min(layer.width, layer.height);
+      const sw = width / Math.max(1, scale);
+      ctx.translate(layer.x, layer.y);
+      ctx.scale(layer.width, layer.height);
+      ctx.lineWidth = sw;
+      if (layer.strokeStyle === 'dashed') { ctx.lineCap = 'butt'; ctx.setLineDash([sw * 3, sw * 2]); }
+      else if (layer.strokeStyle === 'dotted') ctx.setLineDash([0.001, sw * 2]);
+      ctx.stroke(maskPath);
+    } else {
+      roundedRectPath(ctx, layer.x, layer.y, layer.width, layer.height, layer.cornerRadius);
+      ctx.lineWidth = width;
+      if (layer.strokeStyle === 'dashed') { ctx.lineCap = 'butt'; ctx.setLineDash([width * 3, width * 2]); }
+      else if (layer.strokeStyle === 'dotted') ctx.setLineDash([0.1, width * 2]);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 }
 function drawPathLayer(ctx: CanvasRenderingContext2D, layer: Layer, tokens: Record<string, string>): void {
@@ -214,21 +345,28 @@ function drawPathLayer(ctx: CanvasRenderingContext2D, layer: Layer, tokens: Reco
   }
   ctx.restore();
 }
-export function paintArtwork(ctx: CanvasRenderingContext2D, doc: ArtDocument, tokens: Record<string, string>, getImage: ImageResolver): void {
+export function paintArtwork(ctx: CanvasRenderingContext2D, doc: ArtDocument, tokens: Record<string, string>, getImage: ImageResolver, options?: PaintArtworkOptions): void {
   ctx.save();
-  ctx.fillStyle = paintHex(doc.background, tokens);
-  ctx.fillRect(0, 0, doc.width, doc.height);
+  if (doc.background.kind !== 'none') {
+    ctx.fillStyle = resolvePaintStyle(ctx, doc.background, tokens, 0, 0, doc.width, doc.height);
+    ctx.fillRect(0, 0, doc.width, doc.height);
+  }
   for (const layer of doc.layers) {
     if (!layer.visible) continue;
     ctx.save();
     ctx.globalAlpha = clamp(layer.opacity, 0, 1);
     if (layer.blur) ctx.filter = 'blur(' + layer.blur + 'px)';
-    if (layer.shadow) { ctx.shadowColor = 'rgba(0, 0, 0, .28)'; ctx.shadowBlur = layer.shadowBlur ?? 20; ctx.shadowOffsetX = layer.shadowOffsetX ?? 0; ctx.shadowOffsetY = layer.shadowOffsetY ?? 12; }
+    if (layer.shadow) {
+      ctx.shadowColor = hexToRgba(layer.shadowColor, layer.shadowOpacity ?? 0.28);
+      ctx.shadowBlur = layer.shadowBlur ?? 20;
+      ctx.shadowOffsetX = layer.shadowOffsetX ?? 0;
+      ctx.shadowOffsetY = layer.shadowOffsetY ?? 12;
+    }
     const rotation = layerRotation(layer);
     const fx = layer.flipX ? -1 : 1, fy = layer.flipY ? -1 : 1;
     if (rotation || fx < 0 || fy < 0) { ctx.translate(layer.x + layer.width / 2, layer.y + layer.height / 2); ctx.rotate(rotation); ctx.scale(fx, fy); ctx.translate(-(layer.x + layer.width / 2), -(layer.y + layer.height / 2)); }
     if (layer.kind === 'text') drawTextLayer(ctx, layer, tokens);
-    else if (layer.kind === 'image') drawImageLayer(ctx, layer, tokens, getImage);
+    else if (layer.kind === 'image') drawImageLayer(ctx, layer, tokens, getImage, options);
     else if (layer.kind === 'path') drawPathLayer(ctx, layer, tokens);
     else drawShapeLayer(ctx, layer, tokens);
     ctx.restore();
@@ -337,11 +475,11 @@ export function drawEditorCanvas(canvas: HTMLCanvasElement, doc: ArtDocument, to
   ctx.fillStyle = tokens['surface-container-low'] ?? '#f1ecf4';
   ctx.fillRect(0, 0, cssWidth, cssHeight);
 
-  // Soft artboard shadow, like a piece of paper sitting on the canvas.
+  // Soft artboard shadow, with a subtle outer ring so dark-mode artboards stay distinct.
   ctx.save();
-  ctx.shadowColor = 'rgba(28, 20, 45, .22)'; ctx.shadowBlur = 28; ctx.shadowOffsetY = 12;
+  ctx.shadowColor = 'rgba(0, 0, 0, .30)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
   ctx.fillStyle = tokens.surface ?? '#fff';
-  roundedRectPath(ctx, view.offsetX, view.offsetY, doc.width * view.scale, doc.height * view.scale, Math.max(8, 20 * view.scale));
+  roundedRectPath(ctx, view.offsetX, view.offsetY, doc.width * view.scale, doc.height * view.scale, Math.max(4, 12 * view.scale));
   ctx.fill();
   ctx.restore();
 
@@ -353,7 +491,9 @@ export function drawEditorCanvas(canvas: HTMLCanvasElement, doc: ArtDocument, to
   ctx.restore();
 
   ctx.save();
-  ctx.strokeStyle = tokens['outline-variant'] ?? '#cac4d0'; ctx.lineWidth = 1;
+  ctx.strokeStyle = tokens.outline ?? tokens['outline-variant'] ?? '#cac4d0';
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 1.5;
   ctx.strokeRect(view.offsetX, view.offsetY, doc.width * view.scale, doc.height * view.scale);
   ctx.restore();
 

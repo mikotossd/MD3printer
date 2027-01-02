@@ -4,527 +4,596 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#6750A4" />
-    <meta name="description" content="M3E Monet 主题实验室：从一张图取出 MD3 种子色与三套色调方案，在本机完成探索。" />
+    <meta name="description" content="M3E 小画板：纯前端动态配色画板，每张图都能取色换肤，支持圆角、渐变、形状蒙版、对齐分布与自由手绘。" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&family=Noto+Sans+SC:wght@400;500;700;800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400..700,0..1,0&display=block" rel="stylesheet" />
-    <title>M3E · Monet 主题实验室</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&family=Noto+Sans+SC:wght@400;500;700;800&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400..700,0..1,0&display=block" rel="stylesheet" />
+    <title>M3E 小画板</title>
   </head>
-  <body>
-    <a class="skip-link" href="#labMain">跳到主要内容</a>
-    <div class="page-ambient" aria-hidden="true"><span class="ambient-orb orb-a"></span><span class="ambient-orb orb-b"></span><span class="ambient-orb orb-c"></span></div>
-    <div id="app" class="app-shell">
+  <body data-view="editor">
+    <a class="skip-link" href="#editorMain">跳到主要内容</a>
+    <div id="app" class="app-shell" data-view="editor">
+      <!-- 顶部主导航栏 -->
       <header class="topbar">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-          <div class="brand-copy">
-            <h1>M3E 小画板</h1>
+        <div class="topbar-left">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+            <h1 class="brand-title">M3E 小画板</h1>
           </div>
+          <nav class="view-switch" aria-label="工作区视图">
+            <span class="view-switch-indicator" aria-hidden="true"></span>
+            <button id="viewEditorBtn" type="button" class="view-tab is-active" aria-pressed="true" aria-label="画板">画板</button>
+            <button id="viewLabBtn" type="button" class="view-tab" aria-pressed="false" aria-label="主题实验室">主题实验室</button>
+          </nav>
         </div>
-        <nav class="view-switch" aria-label="工作区视图">
-          <md-gb-button id="viewLabBtn" type="button" color="tonal" size="xs" aria-pressed="true">主题实验室</md-gb-button>
-          <md-gb-button id="viewEditorBtn" type="button" color="text" size="xs" aria-pressed="false">画板</md-gb-button>
-        </nav>
-        <div class="top-actions">
-          <span id="saveState" class="save-state" role="status" aria-live="polite"><span class="save-dot" aria-hidden="true"></span><span id="saveStateText">准备中…</span></span>
-          <div id="labTopActions" class="action-group">
-            <md-gb-button id="topImportBtn" type="button" color="tonal" size="sm">导入图片</md-gb-button>
-            <md-gb-button id="clearBtn" type="button" color="text" size="sm">清空本机数据</md-gb-button>
+
+        <div class="topbar-center">
+          <div id="editorCenterActions" class="history-group">
+            <button id="undoBtn" type="button" class="icon-btn" title="撤销 (Ctrl+Z)" aria-label="撤销" disabled>
+              <span class="ms-icon" aria-hidden="true">undo</span>
+            </button>
+            <button id="redoBtn" type="button" class="icon-btn" title="重做 (Ctrl+Shift+Z)" aria-label="重做" disabled>
+              <span class="ms-icon" aria-hidden="true">redo</span>
+            </button>
           </div>
-          <div id="editorTopActions" class="action-group" hidden>
-            <md-gb-button id="undoBtn" type="button" color="text" size="sm" disabled>↶ 撤销</md-gb-button>
-            <md-gb-button id="redoBtn" type="button" color="text" size="sm" disabled>重做 ↷</md-gb-button>
-            <md-gb-button id="resetDocBtn" type="button" color="text" size="sm">重置草稿</md-gb-button>
-            <md-gb-button id="exportBtn" type="button" color="filled" size="sm">导出 PNG</md-gb-button>
+          <span id="saveState" class="save-state" role="status" aria-live="polite">
+            <span class="save-dot" aria-hidden="true"></span>
+            <span id="saveStateText">准备中…</span>
+          </span>
+        </div>
+
+        <div class="topbar-right">
+          <div id="labTopActions" class="action-group is-view-hidden" aria-hidden="true">
+            <button id="topImportBtn" type="button" class="pill-btn is-tonal" aria-label="导入图片">
+              <span class="ms-icon" aria-hidden="true">add_photo_alternate</span>
+              <span>导入图片</span>
+            </button>
+            <button id="clearBtn" type="button" class="pill-btn is-danger-text" aria-label="清空本机数据">清空数据</button>
+          </div>
+          <div id="editorTopActions" class="action-group" aria-hidden="false">
+            <button id="openDocSizeBtn" type="button" class="pill-btn is-subtle" title="调整画板尺寸" aria-label="调整画板尺寸">
+              <span class="ms-icon" aria-hidden="true">aspect_ratio</span>
+              <span id="docSizeTopLabel">1080 × 1080</span>
+            </button>
+            <button id="resetDocBtn" type="button" class="pill-btn is-text" aria-label="重置草稿">重置</button>
+            <button id="exportBtn" type="button" class="pill-btn is-filled" aria-label="导出 PNG">
+              <span class="ms-icon" aria-hidden="true">download</span>
+              <span>导出 PNG</span>
+            </button>
           </div>
         </div>
       </header>
 
-      <main id="labMain" class="lab-layout">
+      <!-- 画板主工作区（Canva 风格） -->
+      <main id="editorMain" class="canva-editor">
+        <p id="editorNarrowNotice" class="editor-narrow-notice" role="note">画板编辑器需要更宽的桌面窗口（≥ 760 px）才能顺手操作，你可以先点顶部「主题实验室」玩配色～</p>
+
+        <!-- 左侧窄图标栏 -->
+        <nav class="canva-rail" aria-label="素材与工具栏">
+          <button type="button" class="rail-btn" data-drawer-tab="theme" aria-pressed="false" aria-label="主题">
+            <span class="ms-icon" aria-hidden="true">palette</span>
+            <span>主题</span>
+          </button>
+          <button type="button" class="rail-btn is-active" data-drawer-tab="elements" aria-pressed="true" aria-label="元素">
+            <span class="ms-icon" aria-hidden="true">shapes</span>
+            <span>元素</span>
+          </button>
+          <button type="button" class="rail-btn" data-drawer-tab="text" aria-pressed="false" aria-label="文字">
+            <span class="ms-icon" aria-hidden="true">title</span>
+            <span>文字</span>
+          </button>
+          <button type="button" class="rail-btn" data-drawer-tab="uploads" aria-pressed="false" aria-label="上传">
+            <span class="ms-icon" aria-hidden="true">cloud_upload</span>
+            <span>上传</span>
+          </button>
+          <button type="button" class="rail-btn" data-drawer-tab="draw" aria-pressed="false" aria-label="画笔">
+            <span class="ms-icon" aria-hidden="true">draw</span>
+            <span>画笔</span>
+          </button>
+          <button type="button" class="rail-btn" data-drawer-tab="layers" aria-pressed="false" aria-label="图层">
+            <span class="ms-icon" aria-hidden="true">layers</span>
+            <span>图层</span>
+          </button>
+        </nav>
+
+        <!-- 左侧可收起抽屉 -->
+        <aside id="canvaDrawer" class="canva-drawer" aria-label="侧边内容面板">
+          <div class="drawer-header">
+            <h2 id="drawerTitle">元素</h2>
+            <button id="drawerCollapseBtn" type="button" class="icon-btn sm" title="收起侧栏" aria-label="收起侧栏">
+              <span class="ms-icon" aria-hidden="true">chevron_left</span>
+            </button>
+          </div>
+
+          <!-- 主题抽屉 -->
+          <div id="drawerPanelTheme" class="drawer-body" data-panel="theme" hidden>
+            <div class="drawer-theme-current">
+              <div class="editor-theme-swatches" id="editorThemeSwatches" aria-hidden="true"></div>
+              <div class="drawer-theme-info">
+                <span class="drawer-kicker">当前配色</span>
+                <strong id="editorThemeName">基础紫</strong>
+              </div>
+              <button id="drawerDarkToggle" type="button" class="icon-btn sm" title="切换深浅色" aria-label="切换深浅色">
+                <span class="ms-icon" aria-hidden="true">dark_mode</span>
+              </button>
+            </div>
+            <div class="drawer-section">
+              <div class="drawer-subhead"><span>快速色源</span><button id="openLabFromDrawerBtn" type="button" class="link-btn">完整实验室 →</button></div>
+              <div id="drawerSourceSwatches" class="drawer-source-pills"></div>
+            </div>
+            <div class="drawer-section">
+              <div class="drawer-subhead"><span>主色种子</span><span id="drawerSeedHint">点一下换肤</span></div>
+              <div id="drawerSeedRow" class="drawer-seed-row"></div>
+            </div>
+            <div class="drawer-section">
+              <div class="drawer-subhead"><span>配色气质</span></div>
+              <div id="drawerVariantRow" class="drawer-variant-row"></div>
+            </div>
+            <div class="drawer-section">
+              <div class="drawer-subhead"><span>最近配色</span></div>
+              <div id="drawerSnapshotList" class="drawer-snapshot-list"></div>
+            </div>
+          </div>
+
+          <!-- 元素抽屉 -->
+          <div id="drawerPanelElements" class="drawer-body" data-panel="elements">
+            <div class="drawer-section">
+              <div class="drawer-subhead"><span>实用排版</span><span>一键插入可编辑分组</span></div>
+              <button id="addQsoTableBtn" type="button" class="pill-btn is-tonal full-width">
+                <span class="ms-icon" aria-hidden="true">table_rows</span>
+                <span>通联确认表（QSL 9 行）</span>
+              </button>
+            </div>
+            <div class="drawer-section">
+              <div class="drawer-subhead"><span>基础形状与线条</span><span>点击添加到画布</span></div>
+              <div id="drawerBasicShapeGrid" class="drawer-shape-grid" role="listbox" aria-label="基础形状与线条"></div>
+            </div>
+            <div class="drawer-section">
+              <div class="drawer-subhead"><span>灵动异形</span><span>35 个趣味轮廓</span></div>
+              <div id="drawerMdShapeGrid" class="drawer-shape-grid" role="listbox" aria-label="灵动异形"></div>
+            </div>
+          </div>
+
+          <!-- 文字抽屉 -->
+          <div id="drawerPanelText" class="drawer-body" data-panel="text" hidden>
+            <button id="addHeadingBtn" type="button" class="text-preset-btn heading">
+              <span class="preset-sample">添加大标题</span>
+              <small>醒目粗体 · 居中标题</small>
+            </button>
+            <button id="addSubheadingBtn" type="button" class="text-preset-btn subheading">
+              <span class="preset-sample">添加副标题</span>
+              <small>层次清晰 · 卡片说明</small>
+            </button>
+            <button id="addBodyBtn" type="button" class="text-preset-btn body">
+              <span class="preset-sample">添加一段正文</span>
+              <small>易读排版 · 多行段落</small>
+            </button>
+            <div class="drawer-divider"></div>
+            <button id="toolTextPlaceBtn" type="button" class="pill-btn is-tonal full-width">
+              <span class="ms-icon" aria-hidden="true">ads_click</span>
+              <span>点画布自由放置文字</span>
+            </button>
+            <p class="drawer-tip">双击画布上的任意文字即可编辑，按 Esc 或点空白自动保存结束。</p>
+          </div>
+
+          <!-- 上传抽屉 -->
+          <div id="drawerPanelUploads" class="drawer-body" data-panel="uploads" hidden>
+            <button id="editorAddImageBtn" type="button" class="pill-btn is-filled full-width">
+              <span class="ms-icon" aria-hidden="true">upload</span>
+              <span>上传本地图片</span>
+            </button>
+            <p class="drawer-tip">支持 PNG/JPG/WebP/SVG/CDR。一次选多张会自动放入素材库，不堆满当前页。</p>
+            <div class="drawer-section">
+              <div class="drawer-subhead"><span>我的素材</span><span id="drawerAssetCount">0 张</span></div>
+              <div id="editorSourceStrip" class="drawer-asset-grid"></div>
+            </div>
+          </div>
+
+          <!-- 画笔抽屉 -->
+          <div id="drawerPanelDraw" class="drawer-body" data-panel="draw" hidden>
+            <div class="drawer-callout">
+              <span class="ms-icon" aria-hidden="true">gesture</span>
+              <span>画笔已就绪，直接在画布上按住拖动即可涂鸦</span>
+            </div>
+            <div class="drawer-section">
+              <div class="drawer-subhead"><span>画笔粗细</span><span id="brushWidthVal">10 px</span></div>
+              <md-slider id="brushWidthSlider" class="m3-slider" min="2" max="80" step="1" value="10" labeled aria-label="画笔粗细"></md-slider>
+            </div>
+            <div class="drawer-section">
+              <div class="drawer-subhead"><span>线条样式</span></div>
+              <div class="seg-group" id="brushStyleGroup">
+                <button type="button" class="seg-btn is-active" data-brush-style="solid">实线</button>
+                <button type="button" class="seg-btn" data-brush-style="dashed">虚线</button>
+                <button type="button" class="seg-btn" data-brush-style="dotted">点线</button>
+              </div>
+            </div>
+            <div class="drawer-section">
+              <div class="drawer-subhead"><span>画笔颜色</span></div>
+              <div id="brushColorPalette" class="color-swatch-grid"></div>
+              <label class="hex-inline-field">
+                <span>自定义</span>
+                <input id="brushColorPicker" type="color" value="#6750a4" aria-label="自定义画笔颜色" />
+                <input id="brushColorHex" type="text" value="#6750A4" spellcheck="false" aria-label="画笔色值" />
+              </label>
+            </div>
+            <div class="drawer-divider"></div>
+            <button id="exitDrawBtn" type="button" class="pill-btn is-subtle full-width">
+              <span class="ms-icon" aria-hidden="true">arrow_selector_tool</span>
+              <span>回到选择工具</span>
+            </button>
+          </div>
+
+          <!-- 图层抽屉 -->
+          <div id="drawerPanelLayers" class="drawer-body" data-panel="layers" hidden>
+            <div class="drawer-subhead">
+              <span id="editorLayerHeading">画布图层</span>
+              <span id="editorLayerCount">0 层</span>
+            </div>
+            <div id="editorLayerList" class="canva-layer-list" role="list" aria-label="图层列表"></div>
+            <p class="drawer-tip">点击选中不会改变层级。拖动、右键或点击行内按钮可调整前后顺序、锁定或隐藏。</p>
+          </div>
+        </aside>
+
+        <!-- 中央画布工作区 -->
+        <section class="canva-workspace" aria-label="设计画布区域">
+          <!-- 顶部上下文属性条 -->
+          <div id="contextBar" class="context-bar" role="toolbar" aria-label="当前对象属性">
+            <div id="contextBarContent" class="context-bar-inner"></div>
+          </div>
+
+          <!-- 画布视口 -->
+          <div id="canvasViewport" class="canvas-viewport" tabindex="0" aria-label="设计画布视口">
+            <canvas id="designCanvas" aria-label="设计画布"></canvas>
+            <div id="canvasEmpty" class="canvas-empty">
+              <div class="canvas-empty-card">
+                <div class="empty-illustration" aria-hidden="true">
+                  <span class="ms-icon">palette</span>
+                </div>
+                <h3>来画点好玩的吧</h3>
+                <p>点左侧「元素 / 文字 / 上传」添加内容，或直接把图片拖进来当配色源～</p>
+                <div class="empty-actions">
+                  <button id="emptyAddTextBtn" type="button" class="pill-btn is-tonal">＋ 加标题</button>
+                  <button id="emptyAddShapeBtn" type="button" class="pill-btn is-tonal">＋ 加形状</button>
+                  <button id="emptyAddImageBtn" type="button" class="pill-btn is-subtle">＋ 传图片</button>
+                </div>
+              </div>
+            </div>
+            <div id="toolModeBanner" class="tool-mode-banner" hidden>
+              <span id="toolModeBannerText"></span>
+              <button id="toolModeCancelBtn" type="button" class="banner-cancel-btn">完成</button>
+            </div>
+            <div id="floatingActions" class="floating-actions" hidden aria-label="快捷操作">
+              <button id="floatColorFromImgBtn" type="button" class="float-btn accent" title="以此图提取画板配色" hidden>
+                <span class="ms-icon" aria-hidden="true">palette</span>
+                <span>取色</span>
+              </button>
+              <button id="floatDuplicateBtn" type="button" class="float-btn" title="创建副本 (Ctrl+D)" aria-label="创建副本">
+                <span class="ms-icon" aria-hidden="true">content_copy</span>
+              </button>
+              <button id="floatLockBtn" type="button" class="float-btn" title="锁定 / 解锁" aria-label="锁定或解锁">
+                <span class="ms-icon" aria-hidden="true">lock_open</span>
+              </button>
+              <button id="floatDeleteBtn" type="button" class="float-btn danger" title="删除 (Delete)" aria-label="删除">
+                <span class="ms-icon" aria-hidden="true">delete</span>
+              </button>
+            </div>
+            <textarea id="textEditor" class="canvas-text-editor" rows="1" spellcheck="false" aria-label="编辑文字内容" hidden></textarea>
+          </div>
+
+          <!-- 底部页码 + 缩放栏 -->
+          <footer class="canvas-footer-bar">
+            <div class="footer-pages">
+              <div id="pageList" class="page-strip" role="tablist" aria-label="画板页面"></div>
+              <button id="addPageBtn" type="button" class="page-add-btn" title="新增一页" aria-label="新增页面">
+                <span class="ms-icon" aria-hidden="true">add</span>
+              </button>
+              <button id="pageMoreBtn" type="button" class="icon-btn sm" title="页面操作" aria-label="更多页面操作">
+                <span class="ms-icon" aria-hidden="true">more_horiz</span>
+              </button>
+              <span id="pageCount" class="sr-only">1 页</span>
+            </div>
+            <div class="footer-zoom">
+              <span id="docSizeLabel" class="footer-size-hint">1080 × 1080 px</span>
+              <md-slider id="zoomSlider" class="m3-slider zoom-slider" min="10" max="300" step="5" value="100" aria-label="缩放滑块"></md-slider>
+              <button id="zoomOutBtn" type="button" class="icon-btn sm" aria-label="缩小" title="缩小">
+                <span class="ms-icon" aria-hidden="true">remove</span>
+              </button>
+              <button id="zoomLabel" type="button" class="zoom-readout" aria-live="polite" title="双击或 Ctrl+0 重置为 100%">100%</button>
+              <button id="zoomInBtn" type="button" class="icon-btn sm" aria-label="放大" title="放大">
+                <span class="ms-icon" aria-hidden="true">add</span>
+              </button>
+              <button id="fitViewBtn" type="button" class="pill-btn is-text compact">适应</button>
+            </div>
+          </footer>
+        </section>
+
+        <input id="canvasImageInput" type="file" hidden multiple accept="image/*,.png,.jpg,.jpeg,.jfif,.webp,.svg,.cdr,.gif,.avif,.bmp,.ico,.cur" />
+      </main>
+
+      <!-- 主题实验室视图（等高三栏 · M3E 极简配色工坊） -->
+      <main id="labMain" class="lab-layout" hidden>
         <aside class="panel source-panel" aria-labelledby="sourceHeading">
-          <div class="section-heading">
-            <div><p class="eyebrow">01 · 色源</p><h2 id="sourceHeading">从一张图开始</h2></div>
-            <md-gb-badge id="sourceCount" aria-label="色源数量">0</md-gb-badge>
-          </div>
-          <p class="panel-intro">这里的每张图都可以当色源。换一张，主题重新长出来；原来的主题快照不会丢。</p>
-          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="选择图片，或将图片拖到这里">
-            <span class="dropzone-icon" aria-hidden="true"><md-gb-icon>add_photo_alternate</md-gb-icon></span>
-            <span class="dropzone-copy"><strong>丢一张图进来</strong><span>点击选择 · 拖拽 · 也可 Ctrl/⌘ V 粘贴</span></span>
-          </div>
-          <input id="fileInput" type="file" hidden multiple accept="image/*,.png,.jpg,.jpeg,.jfif,.webp,.svg,.gif,.avif,.bmp,.ico,.cur" />
-          <p class="format-hint"><span>PNG · JPEG · WebP · SVG · GIF · AVIF · BMP · ICO</span><span>· 20 MB 以内</span></p>
-          <p id="importError" class="inline-error" role="alert" hidden></p>
-
-          <div class="subsection-head">
-            <h3>我的色源</h3>
-            <span>点一个，马上换色</span>
-          </div>
-          <div id="sourceList" class="source-list" aria-live="polite"></div>
-
-          <section class="manual-card" aria-labelledby="manualHeading">
-            <div class="manual-head">
-              <span id="manualSwatch" class="mini-swatch" aria-hidden="true"></span>
-              <div><h3 id="manualHeading">直接种一个颜色</h3><p>没有合适的图？输入 hex 也可以。</p></div>
+          <div class="panel-head">
+            <div class="section-heading">
+              <h2 id="sourceHeading">色源</h2>
+              <md-gb-badge id="sourceCount" aria-label="色源数量">0</md-gb-badge>
             </div>
-            <div class="manual-row">
-              <md-outlined-text-field id="hexInput" label="种子色 #RRGGBB" value="#6750A4" spellcheck="false" autocomplete="off"></md-outlined-text-field>
-              <md-gb-button id="manualBtn" type="button" color="tonal" size="sm">用这个色</md-gb-button>
+          </div>
+
+          <div class="panel-scroll">
+            <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="选择图片，或将图片拖到这里">
+              <span class="dropzone-icon" aria-hidden="true"><md-gb-icon>add_photo_alternate</md-gb-icon></span>
+              <span class="dropzone-copy"><strong>添加图片</strong><span>拖拽 · 点击 · Ctrl+V</span></span>
             </div>
+            <input id="fileInput" type="file" hidden multiple accept="image/*,.png,.jpg,.jpeg,.jfif,.webp,.svg,.cdr,.gif,.avif,.bmp,.ico,.cur" />
+            <p id="importError" class="inline-error" role="alert" hidden></p>
+
+            <div class="subsection-head compact-gap">
+              <h3>我的图片</h3>
+            </div>
+            <div id="sourceList" class="source-list" aria-live="polite"></div>
+          </div>
+
+          <section class="panel-foot manual-card" aria-labelledby="manualHeading">
+            <div class="manual-head-compact">
+              <label id="manualSwatch" class="mini-swatch m3-color-dot-input sm" title="点击打开取色盘">
+                <input id="labManualColorPicker" type="color" value="#6750a4" aria-label="选择主色" />
+              </label>
+              <strong id="manualHeading">手动取色</strong>
+              <md-gb-button id="manualBtn" type="button" color="tonal" size="xs" aria-label="使用此色">应用</md-gb-button>
+            </div>
+            <md-outlined-text-field id="hexInput" label="主色 #RRGGBB" value="#6750A4" spellcheck="false" autocomplete="off"></md-outlined-text-field>
             <p id="hexError" class="form-error" role="alert" hidden></p>
           </section>
-
-          <p class="privacy-note"><span class="lock-mark" aria-hidden="true">●</span>图片只在本机处理，不会上传。没有账号，也没有服务器。</p>
         </aside>
 
         <section class="panel palette-panel" aria-labelledby="paletteHeading">
-          <div class="palette-top">
-            <div>
-              <p class="eyebrow">02 · MONET 提案</p>
-              <h2 id="paletteHeading">这一张图，<span>给你几种 Material 的语气。</span></h2>
-            </div>
+          <div class="panel-head palette-top">
+            <h2 id="paletteHeading">配色方案</h2>
             <div id="selectedSourcePill" class="source-pill" hidden><span class="source-pill-dot" aria-hidden="true"></span><span id="selectedSourceLabel"></span></div>
           </div>
-          <p class="palette-intro">先挑一个种子色，再选一种色调方案。<strong>只有点「应用主题」</strong>，页面和预演卡才会一起变。</p>
 
-          <div id="analysisState" class="analysis-state" role="status" aria-live="polite">
-            <md-linear-progress indeterminate></md-linear-progress>
-            <span>正在把图片里的颜色量化成 Monet 种子…</span>
-          </div>
-
-          <div id="suggestions" hidden>
-            <div id="sourceChangedNote" class="source-changed" hidden>
-              <div><strong>色源已更新</strong><span>当前主题没有变。用新图重新选择种子与方案后，再点「应用主题」。</span></div>
-              <md-gb-button id="reextractBtn" type="button" color="tonal" size="xs">重新提取</md-gb-button>
+          <div class="panel-scroll">
+            <div id="analysisState" class="analysis-state" role="status" aria-live="polite">
+              <md-linear-progress indeterminate></md-linear-progress>
+              <span>正在提取代表色…</span>
             </div>
 
-            <section class="seed-section" aria-labelledby="seedHeading">
-              <div class="section-heading compact">
-                <div><h3 id="seedHeading">种子色</h3><p class="section-hint">Monet 的量化评分结果；点一个继续。</p></div>
-                <span class="section-note" id="seedCountLabel"></span>
+            <div id="suggestions" hidden>
+              <div id="sourceChangedNote" class="source-changed" hidden>
+                <div><strong>图片已更新</strong><span>点「重新提取」刷新候选色。</span></div>
+                <md-gb-button id="reextractBtn" type="button" color="tonal" size="xs" aria-label="重新提取">重新提取</md-gb-button>
               </div>
-              <div id="seedList" class="seed-list" role="radiogroup" aria-labelledby="seedHeading"></div>
-              <p id="seedFallbackNote" class="fallback-note" hidden></p>
-            </section>
 
-            <section class="variant-section" aria-labelledby="variantHeading">
-              <div class="section-heading compact">
-                <div><h3 id="variantHeading">同一个种子，三种气质</h3><p class="section-hint">调色方案决定色相怎么分布，不只是换几个色块。</p></div>
-              </div>
-              <div id="variantList" class="variant-list" role="radiogroup" aria-labelledby="variantHeading"></div>
-            </section>
-
-            <div class="apply-bar">
-              <div class="apply-copy">
-                <p class="eyebrow">选好了？</p>
-                <p id="applyImpact">应用后，页面的 color roles 与预演卡会一起更新；可撤销。</p>
-              </div>
-              <div class="apply-controls">
-                <div class="dark-control">
-                  <span id="darkLabel"><strong>暗色</strong><small>在暗底上看这套色</small></span>
-                  <md-gb-switch id="darkSwitch" aria-labelledby="darkLabel"></md-gb-switch>
+              <section class="seed-section" aria-labelledby="seedHeading">
+                <div class="section-heading compact">
+                  <h3 id="seedHeading">候选主色</h3>
+                  <span class="section-note" id="seedCountLabel"></span>
                 </div>
-                <md-gb-button id="applyBtn" type="button" color="filled" size="md">应用主题</md-gb-button>
-              </div>
+                <div id="seedList" class="seed-list" role="radiogroup" aria-labelledby="seedHeading"></div>
+                <p id="seedFallbackNote" class="fallback-note" hidden></p>
+              </section>
+
+              <section class="variant-section" aria-labelledby="variantHeading">
+                <div class="section-heading compact">
+                  <h3 id="variantHeading">配色气质</h3>
+                </div>
+                <div id="variantList" class="variant-list" role="radiogroup" aria-labelledby="variantHeading"></div>
+              </section>
+
+              <section class="token-wall-section" aria-labelledby="tokenWallHeading">
+                <div class="section-heading compact">
+                  <h3 id="tokenWallHeading">核心色板</h3>
+                  <span class="section-note">点色卡复制</span>
+                </div>
+                <div id="labTokenPalette" class="token-wall-grid" aria-label="动态色板"></div>
+              </section>
+            </div>
+
+            <div id="analysisError" class="analysis-error" role="alert" hidden>
+              <strong>没能读出颜色</strong>
+              <p id="analysisErrorMessage"></p>
+              <md-gb-button id="retrySampleBtn" type="button" color="tonal" size="sm" aria-label="用示例图再试一次">重试示例图</md-gb-button>
             </div>
           </div>
 
-          <div id="analysisError" class="analysis-error" role="alert" hidden>
-            <strong>这次没能读出颜色</strong>
-            <p id="analysisErrorMessage"></p>
-            <md-gb-button id="retrySampleBtn" type="button" color="tonal" size="sm">用示例图再试一次</md-gb-button>
+          <div class="panel-foot apply-bar">
+            <div class="dark-control">
+              <span id="darkLabel"><strong>深色模式</strong><small id="applyImpact" class="sr-only">预览与画板同步切换</small></span>
+              <md-gb-switch id="darkSwitch" aria-labelledby="darkLabel"></md-gb-switch>
+            </div>
+            <div class="apply-controls">
+              <md-gb-button id="applyBtn" type="button" color="tonal" size="md" aria-label="应用主题">应用主题</md-gb-button>
+              <md-gb-button id="applyAndEditBtn" type="button" color="filled" size="md" aria-label="应用并去画板">去画板</md-gb-button>
+            </div>
           </div>
         </section>
 
         <aside class="panel preview-panel" aria-labelledby="previewHeading">
-          <div class="section-heading">
-            <div><p class="eyebrow">03 · 实时预演</p><h2 id="previewHeading">它会变成这样</h2></div>
-            <span id="candidateState" class="status-chip">候选</span>
-          </div>
-          <p class="panel-intro">同一张版式，只用 color roles 上色。换种子、换方案、切亮暗，版式一动不动。</p>
-
-          <div class="preview-stage">
-            <article id="previewCard" class="preview-card" aria-label="候选主题的预演卡">
-              <div class="preview-top">
-                <span class="preview-tag">M3E · COLOR STUDY</span>
-                <span class="preview-index" id="previewIndex">01 / 05</span>
-              </div>
-              <div class="preview-orbit orbit-one" aria-hidden="true"></div>
-              <div class="preview-orbit orbit-two" aria-hidden="true"></div>
-              <div class="preview-orbit orbit-three" aria-hidden="true"></div>
-              <div class="preview-title">SHAPE<br />YOUR<br /><span>IDEAS.</span></div>
-              <p class="preview-copy">A small study in color, roles, and expression.</p>
-              <div class="preview-footer">
-                <span class="preview-cta">Try a new mood <span aria-hidden="true">→</span></span>
-                <span class="preview-mark" aria-hidden="true">M3</span>
-              </div>
-            </article>
+          <div class="panel-head section-heading">
+            <h2 id="previewHeading">预览</h2>
+            <span id="candidateState" class="status-chip">预览中</span>
           </div>
 
-          <section class="contrast-block" aria-labelledby="contrastHeading">
-            <div class="subsection-head"><h3 id="contrastHeading">对比度检查</h3><span>提醒，不拦你</span></div>
-            <ul id="contrastChecks" class="contrast-list"></ul>
-          </section>
+          <div class="panel-scroll">
+            <div class="preview-stage">
+              <article id="previewCard" class="preview-card" aria-label="候选主题的预览卡">
+                <div class="preview-top">
+                  <span class="preview-tag">M3E</span>
+                  <span class="preview-index" id="previewIndex">01 / 05</span>
+                </div>
+                <div class="preview-orbit orbit-one" aria-hidden="true"></div>
+                <div class="preview-orbit orbit-two" aria-hidden="true"></div>
+                <div class="preview-hero">
+                  <div class="preview-title">灵感<br /><span>随色而生</span></div>
+                </div>
+                <div class="preview-ui-mock" aria-hidden="true">
+                  <div class="mock-chip-row">
+                    <span class="mock-chip primary">主色</span>
+                    <span class="mock-chip secondary">次色</span>
+                  </div>
+                  <div class="mock-progress-track"><span class="mock-progress-fill"></span></div>
+                  <div class="mock-action-row">
+                    <span class="mock-cta">立即体验 <span class="ms-icon">arrow_forward</span></span>
+                    <span class="mock-fab"><span class="ms-icon">palette</span></span>
+                  </div>
+                </div>
+              </article>
+            </div>
 
-          <section class="current-theme-block" aria-labelledby="currentHeading">
-            <div class="subsection-head"><h3 id="currentHeading">当前生效</h3><span>会影响页面与后续画布</span></div>
-            <div class="current-theme-card">
+            <div class="current-theme-card compact">
               <span class="current-dot" aria-hidden="true"></span>
-              <div><p id="currentThemeName">还没有应用主题</p><p id="currentThemeMeta">页面暂时使用基础 MD3 紫。</p></div>
+              <div class="current-theme-copy">
+                <p id="currentThemeName">基础紫</p>
+                <p id="currentThemeMeta">默认配色</p>
+              </div>
             </div>
-          </section>
 
-          <section class="snapshot-block" aria-labelledby="snapshotHeading">
-            <div class="subsection-head"><h3 id="snapshotHeading">最近主题</h3><span>保留 5 个 · 点击切回</span></div>
-            <div id="snapshotList" class="snapshot-list" aria-live="polite"></div>
-          </section>
-        </aside>
-      </main>
-
-      <main id="editorMain" class="editor-layout" hidden>
-        <p id="editorNarrowNotice" class="editor-narrow-notice" role="note">请用桌面端编辑：画板仅支持宽度 ≥ 840 px 的窗口。当前窗口较窄，你可以回到主题实验室继续取色。</p>
-        <aside class="editor-side" aria-label="画板侧栏">
-          <div class="editor-side-head"><h2>画板</h2></div>
-          <div class="editor-theme-card">
-            <div class="editor-theme-swatches" id="editorThemeSwatches" aria-hidden="true"></div>
-            <div class="editor-theme-copy"><p class="eyebrow">当前主题</p><strong id="editorThemeName">基础 MD3 紫</strong></div>
-            
-          </div>
-          <section class="editor-block" aria-labelledby="editorSourceHeading">
-            <div class="subsection-head"><h3 id="editorSourceHeading">图片素材</h3><span>点或拖进画板</span></div>
-            <div id="editorSourceStrip" class="editor-source-strip"></div>
-            <div class="editor-block-foot"><md-gb-button id="editorAddImageBtn" type="button" color="text" size="xs">从本地加一张图</md-gb-button></div>
-          </section>
-          <details class="editor-block editor-layer-block" open>
-            <summary class="editor-layer-summary"><span id="editorLayerHeading">图层</span><span id="editorLayerCount">0 层</span></summary>
-            <md-list id="editorLayerList" class="editor-layer-list" aria-label="图层列表"></md-list>
-          </details>
-          <details class="editor-block editor-layer-block">
-            <summary class="editor-layer-summary"><span>画板页面</span><span id="pageCount">1 页</span></summary>
-            <div id="pageList" class="page-list" role="tablist" aria-label="画板页面"></div>
-            <md-outlined-text-field id="pageNameInput" label="当前页名称" type="text" aria-label="当前页名称"></md-outlined-text-field>
-            <div class="inspector-buttons">
-              <md-gb-button id="addPageBtn" type="button" color="tonal" size="xs">＋ 新页</md-gb-button>
-              <md-gb-button id="duplicatePageBtn" type="button" color="text" size="xs">复制此页</md-gb-button>
-              <md-gb-button id="pageUpBtn" type="button" color="text" size="xs">前移</md-gb-button>
-              <md-gb-button id="pageDownBtn" type="button" color="text" size="xs">后移</md-gb-button>
-              <md-gb-button id="deletePageBtn" type="button" color="text" size="xs">删除此页</md-gb-button>
-            </div>
-          </details>
-          <details class="editor-tip">
-            <summary>操作提示与快捷键</summary>
-            <p>双击文字编辑；拖手柄缩放；空格 + 拖动平移；滚轮缩放；Ctrl/Cmd+C/V 剪贴板；Ctrl/Cmd+Z 撤销；Ctrl/Cmd+0 100%。</p>
-          </details>
-        </aside>
-
-        <section class="canvas-stage" aria-label="设计画布">
-          <div class="canvas-toolbar">
-            <div class="canvas-tools" role="toolbar" aria-label="创建与选择工具">
-              <md-gb-button id="toolSelect" type="button" color="tonal" size="xs" aria-pressed="true">选择</md-gb-button>
-              <md-gb-button id="toolText" type="button" color="text" size="xs" aria-pressed="false">文字</md-gb-button>
-              <md-gb-button id="toolShapeLibrary" type="button" color="text" size="xs">MD3 形状</md-gb-button>
-              <md-gb-button id="toolDraw" type="button" color="text" size="xs" aria-pressed="false">自由手绘</md-gb-button>
-              <md-gb-button id="toolImage" type="button" color="text" size="xs" aria-pressed="false">图片</md-gb-button>
-            </div>
-            <div class="canvas-zoom" aria-label="缩放控制">
-              <md-gb-button id="zoomOutBtn" type="button" color="text" size="xs" aria-label="缩小">−</md-gb-button>
-              <span id="zoomLabel" aria-live="polite" title="双击重置为 100%">100%</span>
-              <md-gb-button id="zoomInBtn" type="button" color="text" size="xs" aria-label="放大">＋</md-gb-button>
-              <md-gb-button id="fitViewBtn" type="button" color="text" size="xs">适应</md-gb-button>
-            </div>
-          </div>
-          <div id="canvasViewport" class="canvas-viewport" tabindex="0" aria-label="设计画布视口">
-            <canvas id="designCanvas" aria-label="设计画布"></canvas>
-            <div id="canvasEmpty" class="canvas-empty">
-              <h3>画板还是空的</h3>
-              <p>从上方工具栏添加文字或形状，或者把左侧素材拖进来。</p>
-            </div>
-            <textarea id="textEditor" class="canvas-text-editor" rows="1" spellcheck="false" aria-label="编辑文字内容" hidden></textarea>
-          </div>
-          <div class="canvas-status"><span id="docSizeLabel">1080 × 1080 px</span><span>拖动画板右边/下边/右下角可改大小 · 空格 + 拖动平移 · 滚轮缩放 · Delete 删除</span></div>
-          <input id="canvasImageInput" type="file" hidden accept="image/*,.png,.jpg,.jpeg,.jfif,.webp,.svg,.gif,.avif,.bmp,.ico,.cur" />
-        </section>
-
-        <aside class="inspector-panel" aria-label="属性检查器">
-          <div id="inspectorEmpty" class="inspector-empty">
-            <h2 id="inspectorEmptyHeading">画板属性</h2>
-            <p class="inspector-lede">未选中对象 · 点画布对象可编辑其属性</p>
-            <p class="inspector-theme-summary" id="inspectorThemeSummary">当前主题：基础 MD3 紫</p>
-            <section class="inspector-section">
-              <div class="subsection-head"><h3>画板尺寸</h3><span>16–4096 px</span></div>
-              <div class="field-row two">
-                <md-outlined-text-field id="docWidthInput" label="宽" type="number" inputmode="numeric" min="16" max="4096" step="1"></md-outlined-text-field>
-                <md-outlined-text-field id="docHeightInput" label="高" type="number" inputmode="numeric" min="16" max="4096" step="1"></md-outlined-text-field>
-              </div>
-              <div class="inspector-buttons"><md-gb-button id="applyDocSizeBtn" type="button" color="tonal" size="xs">应用尺寸</md-gb-button></div>
-              <div class="preset-row" id="sizePresetRow">
-                <md-gb-button type="button" color="text" size="xs" data-size-preset="1080x1080">1080²</md-gb-button>
-                <md-gb-button type="button" color="text" size="xs" data-size-preset="1080x1350">竖版 4:5</md-gb-button>
-                <md-gb-button type="button" color="text" size="xs" data-size-preset="1600x900">16:9</md-gb-button>
-              </div>
-            </section>
-            <section class="inspector-section">
-              <div class="subsection-head"><h3>画板背景</h3><span>绑定 color role</span></div>
-              <div class="paint-control">
-                <div class="paint-select-row"><span id="backgroundSwatch" class="paint-swatch" aria-hidden="true"></span><md-outlined-select id="backgroundRole" class="paint-role-select" label="背景角色"></md-outlined-select></div>
-                <md-outlined-text-field id="backgroundHex" label="或自定义 hex" type="text" spellcheck="false" placeholder="#FFFFFF" aria-label="画板背景自定义颜色"></md-outlined-text-field>
-              </div>
-              <p class="contrast-hint" id="customCountHint" hidden></p>
-              <div class="inspector-buttons"><md-gb-button id="openDocSizeBtn" type="button" color="text" size="xs">更多画板尺寸选项…</md-gb-button></div>
-            </section>
-          </div>
-
-          <div id="inspectorSelected" class="inspector-selected" hidden>
-            <div class="inspector-title-row"><div><h2 id="selectedLayerTitle">对象</h2></div><span id="selectedLayerKind" class="status-chip">文字</span></div>
-            <details class="inspector-section inspector-fold" id="basicProps">
-              <summary class="inspector-fold-summary">位置、尺寸与图层操作</summary>
-              <md-outlined-text-field id="layerNameInput" label="图层名" type="text"></md-outlined-text-field>
-              <div class="field-row four">
-                <md-outlined-text-field id="propX" label="X" type="number" step="1"></md-outlined-text-field>
-                <md-outlined-text-field id="propY" label="Y" type="number" step="1"></md-outlined-text-field>
-                <md-outlined-text-field id="propW" label="宽" type="number" step="1" min="12"></md-outlined-text-field>
-                <md-outlined-text-field id="propH" label="高" type="number" step="1" min="12"></md-outlined-text-field>
-              </div>
-              <div class="field-row two"><md-outlined-text-field id="propRotation" label="旋转 °" type="number" step="1"></md-outlined-text-field></div>
-              <div class="field-row two">
-                <md-outlined-text-field id="propOpacity" label="不透明度 %" type="number" min="0" max="100" step="1"></md-outlined-text-field>
-                <div class="native-check-row"><label class="native-check"><input id="propVisible" type="checkbox"><span>显示</span></label><label class="native-check"><input id="propLocked" type="checkbox"><span>锁定</span></label></div>
-              </div>
-              <div class="inspector-buttons">
-                <md-gb-button id="duplicateLayerBtn" type="button" color="text" size="xs">复制</md-gb-button>
-                <md-gb-button id="moveUpBtn" type="button" color="text" size="xs">上移</md-gb-button>
-                <md-gb-button id="moveDownBtn" type="button" color="text" size="xs">下移</md-gb-button>
-                <md-gb-button id="ungroupLayerBtn" type="button" color="text" size="xs" hidden>解组</md-gb-button>
-                <md-gb-button id="copyStyleBtn" type="button" color="text" size="xs">复制样式</md-gb-button>
-                <md-gb-button id="pasteStyleBtn" type="button" color="text" size="xs">粘贴样式</md-gb-button>
-                <md-gb-button id="flipHorizontalBtn" type="button" color="text" size="xs">水平翻转</md-gb-button>
-                <md-gb-button id="flipVerticalBtn" type="button" color="text" size="xs">垂直翻转</md-gb-button>
-                <md-gb-button id="deleteLayerBtn" type="button" color="text" size="xs">删除</md-gb-button>
-              </div>
+            <details class="lab-disclosure">
+              <summary><span>可读性检查</span><span id="contrastSummary" class="disclosure-badge">通过</span></summary>
+              <ul id="contrastChecks" class="contrast-list"></ul>
             </details>
-            <details class="inspector-section inspector-fold" id="effectProps">
-              <summary class="inspector-fold-summary">效果（模糊 / 阴影）</summary>
-              <div class="field-row two">
-                <md-outlined-text-field id="propBlur" label="模糊 px" type="number" min="0" max="80" step="1"></md-outlined-text-field>
-                <div class="native-check-row"><label class="native-check"><input id="propShadow" type="checkbox"><span>阴影</span></label></div>
-              </div>
-              <div class="field-row two">
-                <md-outlined-text-field id="propShadowBlur" label="阴影模糊" type="number" min="0" max="120" step="1"></md-outlined-text-field>
-                <md-outlined-text-field id="propShadowOffsetY" label="阴影 Y" type="number" min="-200" max="200" step="1"></md-outlined-text-field>
-              </div>
-              <div class="field-row two"><md-outlined-text-field id="propShadowOffsetX" label="阴影 X" type="number" min="-200" max="200" step="1"></md-outlined-text-field></div>
-            </details>
-            <section class="inspector-section" id="textProps" hidden>
-              <div class="subsection-head"><h3>文字</h3><span>双击画布文字可直接编辑</span></div>
-              <div class="field-row two">
-                <md-outlined-select id="propFontFamily" label="字体"><md-select-option value="Roboto Flex">Roboto Flex</md-select-option><md-select-option value="Noto Sans SC">Noto Sans SC</md-select-option></md-outlined-select>
-                <md-outlined-text-field id="propFontSize" label="字号" type="number" min="8" max="512" step="1"></md-outlined-text-field>
-              </div>
-              <div class="field-row three">
-                <md-outlined-select id="propFontWeight" label="字重"><md-select-option value="400">400</md-select-option><md-select-option value="500">500</md-select-option><md-select-option value="600">600</md-select-option><md-select-option value="700">700</md-select-option><md-select-option value="800">800</md-select-option><md-select-option value="900">900</md-select-option></md-outlined-select>
-                <md-outlined-text-field id="propLineHeight" label="行高 ×" type="number" min="0.7" max="3" step="0.05"></md-outlined-text-field>
-                <md-outlined-select id="propTextAlign" label="对齐"><md-select-option value="left">左</md-select-option><md-select-option value="center">中</md-select-option><md-select-option value="right">右</md-select-option></md-outlined-select>
-              </div>
-              <div class="paint-control">
-                <div class="paint-select-row"><span id="textColorSwatch" class="paint-swatch" aria-hidden="true"></span><md-outlined-select id="textColorRole" class="paint-role-select" label="文字颜色"></md-outlined-select></div>
-                <md-outlined-text-field id="textColorHex" label="或自定义 hex" type="text" spellcheck="false" placeholder="#1D1B20" aria-label="文字自定义颜色"></md-outlined-text-field>
-              </div>
-              <p class="contrast-hint" id="textContrastHint"></p>
-              <div id="textStrokeFields">
-                <div class="subsection-head"><h3>文字描边</h3><span>宽度 0 为无描边</span></div>
-                <div class="paint-control">
-                  <div class="paint-select-row"><span id="textStrokeSwatch" class="paint-swatch" aria-hidden="true"></span><md-outlined-select id="textStrokeRole" class="paint-role-select" label="文字描边颜色"></md-outlined-select></div>
-                  <md-outlined-text-field id="textStrokeHex" label="或自定义 hex" type="text" spellcheck="false" placeholder="#79747E" aria-label="文字描边自定义颜色"></md-outlined-text-field>
-                </div>
-                <div class="field-row two">
-                  <md-outlined-text-field id="textStrokeWidth" label="描边宽度" type="number" min="0" max="80" step="1"></md-outlined-text-field>
-                  <md-outlined-select id="textStrokeStyle" label="线型"><md-select-option value="solid">实线</md-select-option><md-select-option value="dashed">虚线</md-select-option><md-select-option value="dotted">点线</md-select-option></md-outlined-select>
-                </div>
-              </div>
 
-              <div class="inspector-buttons"><md-gb-button id="editTextBtn" type="button" color="tonal" size="xs">编辑文字内容</md-gb-button></div>
-            </section>
-            <section class="inspector-section" id="shapeProps" hidden>
-              <div class="subsection-head"><h3>填充</h3><span>绑定 color role</span></div>
-              <div class="paint-control">
-                <div class="paint-select-row"><span id="shapeFillSwatch" class="paint-swatch" aria-hidden="true"></span><md-outlined-select id="shapeFillRole" class="paint-role-select" label="填充颜色"></md-outlined-select></div>
-                <md-outlined-text-field id="shapeFillHex" label="或自定义 hex" type="text" spellcheck="false" placeholder="#EADDFF" aria-label="形状自定义填充颜色"></md-outlined-text-field>
-              </div>
-              <div class="field-row two"><div id="shapeCornerField"><md-outlined-text-field id="shapeCornerRadius" label="圆角" type="number" min="0" max="999" step="1"></md-outlined-text-field></div></div>
-              <div id="shapeStrokeFields">
-                <div class="subsection-head"><h3>描边</h3><span>宽度 0 为无描边</span></div>
-                <div class="paint-control">
-                  <div class="paint-select-row"><span id="shapeStrokeSwatch" class="paint-swatch" aria-hidden="true"></span><md-outlined-select id="shapeStrokeRole" class="paint-role-select" label="描边颜色"></md-outlined-select></div>
-                  <md-outlined-text-field id="shapeStrokeHex" label="或自定义 hex" type="text" spellcheck="false" placeholder="#79747E" aria-label="形状描边自定义颜色"></md-outlined-text-field>
-                </div>
-                <div class="field-row two">
-                  <md-outlined-text-field id="shapeStrokeWidth" label="描边宽度" type="number" min="0" max="80" step="1"></md-outlined-text-field>
-                  <md-outlined-select id="shapeStrokeStyle" label="线型"><md-select-option value="solid">实线</md-select-option><md-select-option value="dashed">虚线</md-select-option><md-select-option value="dotted">点线</md-select-option></md-outlined-select>
-                </div>
-              </div>
-              <div class="inspector-buttons"><md-gb-button id="changeShapeBtn" type="button" color="tonal" size="xs">换一个形状…</md-gb-button></div>
-            </section>
-            <section class="inspector-section" id="pathProps" hidden>
-              <div class="subsection-head"><h3 id="pathPropsHeading">自由手绘</h3><span>在画板按住拖动 · 圆头笔画</span></div>
-              <md-outlined-text-field id="propPathWidth" label="线宽" type="number" min="1" max="160" step="1"></md-outlined-text-field>
-              <md-outlined-select id="pathStrokeStyle" label="线型"><md-select-option value="solid">实线</md-select-option><md-select-option value="dashed">虚线</md-select-option><md-select-option value="dotted">点线</md-select-option></md-outlined-select>
-              <div class="paint-control">
-                <div class="paint-select-row"><span id="pathStrokeSwatch" class="paint-swatch" aria-hidden="true"></span><md-outlined-select id="pathStrokeRole" class="paint-role-select" label="线条颜色"></md-outlined-select></div>
-                <md-outlined-text-field id="pathStrokeHex" label="或自定义 hex" type="text" spellcheck="false" placeholder="#6750A4" aria-label="手绘线条自定义颜色"></md-outlined-text-field>
-              </div>
-              <p class="dialog-note" id="pathNodeHint"></p>
-              <div class="inspector-buttons"><md-gb-button id="deletePathNodeBtn" type="button" color="text" size="xs">删除所选节点</md-gb-button></div>
-            </section>
-            <section class="inspector-section" id="imageProps" hidden>
-              <div class="subsection-head"><h3>图片</h3><span>默认等比缩放 · 不裁原图</span></div>
-              <p class="image-source-line">素材：<strong id="imageSourceName">—</strong></p>
-              <p class="image-source-line" id="imageCropSummary" hidden></p>
-              <md-outlined-select id="propImageFit" label="适配方式"><md-select-option value="contain">等比适配 · 完整显示</md-select-option><md-select-option value="cover">填满画框 · 会裁切</md-select-option><md-select-option value="stretch">拉伸 · 铺满不裁切</md-select-option></md-outlined-select>
-              <div class="field-row two"><md-outlined-text-field id="imageCornerRadius" label="圆角" type="number" min="0" max="999" step="1"></md-outlined-text-field></div>
-              <div id="imageStrokeFields">
-                <div class="subsection-head"><h3>边框描边</h3><span>宽度 0 为无描边</span></div>
-                <div class="paint-control">
-                  <div class="paint-select-row"><span id="imageStrokeSwatch" class="paint-swatch" aria-hidden="true"></span><md-outlined-select id="imageStrokeRole" class="paint-role-select" label="图片描边颜色"></md-outlined-select></div>
-                  <md-outlined-text-field id="imageStrokeHex" label="或自定义 hex" type="text" spellcheck="false" placeholder="#79747E" aria-label="图片描边自定义颜色"></md-outlined-text-field>
-                </div>
-                <div class="field-row two">
-                  <md-outlined-text-field id="imageStrokeWidth" label="描边宽度" type="number" min="0" max="80" step="1"></md-outlined-text-field>
-                  <md-outlined-select id="imageStrokeStyle" label="线型"><md-select-option value="solid">实线</md-select-option><md-select-option value="dashed">虚线</md-select-option><md-select-option value="dotted">点线</md-select-option></md-outlined-select>
-                </div>
-              </div>
-              <div class="inspector-buttons"><md-gb-button id="cropImageBtn" type="button" color="tonal" size="xs">裁剪…</md-gb-button>
-                <md-gb-button id="replaceImageBtn" type="button" color="tonal" size="xs">换一张图</md-gb-button></div>
-            </section>
-          </div>
-          <div id="inspectorMulti" class="inspector-empty" hidden>
-            
-            <h2 id="multiSelectionHeading">已选对象</h2>
-            <p class="inspector-lede" id="multiSelectionNames"></p>
-            <section class="inspector-section">
-              <div class="subsection-head"><h3>对齐</h3><span>以选区外框为基准</span></div>
-              <div class="inspector-buttons">
-                <md-gb-button id="alignLeftBtn" type="button" color="text" size="xs">左对齐</md-gb-button>
-                <md-gb-button id="alignCenterXBtn" type="button" color="text" size="xs">水平居中</md-gb-button>
-                <md-gb-button id="alignRightBtn" type="button" color="text" size="xs">右对齐</md-gb-button>
-                <md-gb-button id="alignTopBtn" type="button" color="text" size="xs">顶对齐</md-gb-button>
-                <md-gb-button id="alignCenterYBtn" type="button" color="text" size="xs">垂直居中</md-gb-button>
-                <md-gb-button id="alignBottomBtn" type="button" color="text" size="xs">底对齐</md-gb-button>
-              </div>
-            </section>
-            <section class="inspector-section">
-              <div class="subsection-head"><h3>共有属性</h3><span>应用到选中的所有对象</span></div>
-              <div class="field-row two"><md-outlined-text-field id="multiOpacity" label="不透明度 %" type="number" min="0" max="100" step="1"></md-outlined-text-field></div>
-              <div class="inspector-buttons">
-                <md-gb-button id="groupSelectionBtn" type="button" color="tonal" size="xs">打组</md-gb-button>
-                <md-gb-button id="ungroupSelectionBtn" type="button" color="text" size="xs">解组</md-gb-button>
-                <md-gb-button id="multiFlipXBtn" type="button" color="text" size="xs">水平翻转</md-gb-button>
-                <md-gb-button id="multiFlipYBtn" type="button" color="text" size="xs">垂直翻转</md-gb-button>
-                <md-gb-button id="multiDeleteBtn" type="button" color="text" size="xs">删除所选</md-gb-button>
-              </div>
+            <section class="snapshot-block" aria-labelledby="snapshotHeading">
+              <div class="subsection-head compact-gap"><h3 id="snapshotHeading">最近配色</h3></div>
+              <div id="snapshotList" class="snapshot-list" aria-live="polite"></div>
             </section>
           </div>
         </aside>
       </main>
-
-      <footer class="page-footer">
-        <p>所有分析都在浏览器本机完成 · 无上传 · 无账号 · 仅存本机 IndexedDB</p>
-        <p>使用 <code>@material/web 2.5.0</code> 与 <code>@material/material-color-utilities 0.4.0</code> · 非 Google 官方产品</p>
-      </footer>
     </div>
 
+    <!-- 通用智能定位弹出面板 -->
+    <div id="ctxPopover" class="ctx-popover" role="dialog" aria-modal="false" hidden></div>
+
+    <!-- 自定义右键菜单 -->
+    <div id="canvasContextMenu" class="context-menu" role="menu" hidden></div>
+
+    <!-- Toast 提示 -->
     <div id="toast" class="toast" role="status" aria-live="polite" hidden>
       <span id="toastMessage"></span>
-      <md-gb-button id="toastAction" type="button" color="text" size="xs" hidden>撤销</md-gb-button>
+      <button id="toastAction" type="button" class="toast-action-btn" hidden>撤销</button>
     </div>
 
-    <md-dialog id="clearDialog">
+    <!-- 对话框 -->
+    <md-dialog id="clearDialog" quick aria-label="清空本机数据">
       <div slot="headline">清空本机数据？</div>
-      <div slot="content">色源、主题快照和当前主题都会从这台浏览器里删除。图片不会上传，删除后也无法恢复。</div>
+      <div slot="content">已导入的图片、配色记录和画板草稿都会从浏览器里删掉，且无法恢复。</div>
       <div slot="actions" class="dialog-actions">
-        <md-gb-button id="clearCancel" type="button" color="text" size="sm">取消</md-gb-button>
-        <md-gb-button id="clearConfirm" type="button" color="filled" size="sm">清空</md-gb-button>
+        <md-gb-button id="clearCancel" type="button" color="text" size="sm" aria-label="取消">取消</md-gb-button>
+        <md-gb-button id="clearConfirm" type="button" color="filled" size="sm" aria-label="确认清空">清空</md-gb-button>
       </div>
     </md-dialog>
 
-
-    <md-dialog id="cropDialog">
-      <div slot="headline">裁剪图片</div>
+    <md-dialog id="cropDialog" quick aria-label="裁剪图片">
+      <div slot="headline" class="dialog-head-row">
+        <span>裁剪图片</span>
+        <button id="cropCloseX" type="button" class="icon-btn sm" aria-label="关闭">
+          <span class="ms-icon" aria-hidden="true">close</span>
+        </button>
+      </div>
       <div slot="content">
-        <p class="dialog-lede">在图片上按住拖出要保留的矩形（可以整个重新选）。应用后只显示框内内容；可以再点「裁剪…」重选或「重置全图」。</p>
+        <p class="dialog-lede">拖出要保留的区域，或拖动边角微调。应用后外框会自动贴合裁剪比例。</p>
         <div id="cropStage" class="crop-stage"><img id="cropImage" alt=""><div id="cropBox" class="crop-box"><span class="crop-handle" data-crop-handle="nw"></span><span class="crop-handle" data-crop-handle="n"></span><span class="crop-handle" data-crop-handle="ne"></span><span class="crop-handle" data-crop-handle="e"></span><span class="crop-handle" data-crop-handle="se"></span><span class="crop-handle" data-crop-handle="s"></span><span class="crop-handle" data-crop-handle="sw"></span><span class="crop-handle" data-crop-handle="w"></span></div></div>
         <p class="dialog-note" id="cropReadout"></p>
       </div>
       <div slot="actions" class="dialog-actions">
-        <md-gb-button id="cropCancel" type="button" color="text" size="sm">取消</md-gb-button>
-        <md-gb-button id="cropReset" type="button" color="text" size="sm">重置全图</md-gb-button>
-        <md-gb-button id="cropApply" type="button" color="filled" size="sm">应用裁剪</md-gb-button>
+        <md-gb-button id="cropCancel" type="button" color="text" size="sm" aria-label="取消">取消</md-gb-button>
+        <md-gb-button id="cropReset" type="button" color="text" size="sm" aria-label="还原全图">还原全图</md-gb-button>
+        <md-gb-button id="cropApply" type="button" color="filled" size="sm" aria-label="应用裁剪">应用裁剪</md-gb-button>
       </div>
     </md-dialog>
-    <md-dialog id="exportDialog">
-      <div slot="headline">导出 PNG</div>
+
+    <md-dialog id="exportDialog" quick aria-label="导出 PNG">
+      <div slot="headline" class="dialog-head-row">
+        <span>导出 PNG</span>
+        <button id="exportCloseX" type="button" class="icon-btn sm" aria-label="关闭">
+          <span class="ms-icon" aria-hidden="true">close</span>
+        </button>
+      </div>
       <div slot="content">
-        <p class="dialog-lede">选择导出文件的像素尺寸。它只影响下载的 PNG，不改变画板和已保存的草稿。</p>
+        <p class="dialog-lede">选择导出尺寸，不影响画板本身的大小和草稿。</p>
         <div class="export-options">
           <div class="export-option">
-            <div class="export-option-copy"><strong>1× · 与画板同尺寸</strong><span id="export1xDetail">1080 × 1080 px</span></div>
-            <md-gb-button id="export1xBtn" type="button" color="tonal" size="sm">导出 1× PNG</md-gb-button>
+            <div class="export-option-copy"><strong>1× 标准尺寸</strong><span id="export1xDetail">1080 × 1080 px</span></div>
+            <md-gb-button id="export1xBtn" type="button" color="tonal" size="sm" aria-label="导出 1 倍 PNG">导出 1×</md-gb-button>
           </div>
           <div class="export-option">
-            <div class="export-option-copy"><strong>2× · 两倍清晰度</strong><span id="export2xDetail">2160 × 2160 px</span></div>
-            <md-gb-button id="export2xBtn" type="button" color="tonal" size="sm">导出 2× PNG</md-gb-button>
+            <div class="export-option-copy"><strong>2× 高清尺寸</strong><span id="export2xDetail">2160 × 2160 px</span></div>
+            <md-gb-button id="export2xBtn" type="button" color="filled" size="sm" aria-label="导出 2 倍 PNG">导出 2×</md-gb-button>
+          </div>
+          <div id="exportAllRow" class="export-option" hidden>
+            <div class="export-option-copy"><strong>全部页面（2×）</strong><span id="exportAllDetail">按页码逐张导出 PNG</span></div>
+            <md-gb-button id="exportAll2xBtn" type="button" color="tonal" size="sm" aria-label="导出全部页面 2 倍 PNG">导出全部</md-gb-button>
           </div>
         </div>
-        <p class="dialog-note">例如画板是 1080×1080 时，2× 会下载 2160×2160 的 PNG；画板属性仍是 1080×1080。</p>
       </div>
       <div slot="actions" class="dialog-actions">
-        <md-gb-button id="exportCancel" type="button" color="text" size="sm">取消</md-gb-button>
+        <md-gb-button id="exportCancel" type="button" color="text" size="sm" aria-label="取消">取消</md-gb-button>
       </div>
     </md-dialog>
 
-    <md-dialog id="docSizeDialog">
-      <div slot="headline">画板尺寸</div>
+    <md-dialog id="docSizeDialog" quick aria-label="画板尺寸">
+      <div slot="headline" class="dialog-head-row">
+        <span>画板尺寸</span>
+        <button id="docSizeCloseX" type="button" class="icon-btn sm" aria-label="关闭">
+          <span class="ms-icon" aria-hidden="true">close</span>
+        </button>
+      </div>
       <div slot="content">
-        <p class="dialog-lede">改画板边界，不自动缩放或移动已有图层。应用后可撤销。</p>
+        <p class="dialog-lede">调整画板边界（16–4096 px），已有图层不会变形或移动。</p>
         <div class="field-row two doc-size-dialog-fields">
-          <md-outlined-text-field id="docSizeDialogWidth" label="宽 px" type="number" inputmode="numeric" min="16" max="4096" step="1"></md-outlined-text-field>
-          <md-outlined-text-field id="docSizeDialogHeight" label="高 px" type="number" inputmode="numeric" min="16" max="4096" step="1"></md-outlined-text-field>
+          <md-outlined-text-field id="docSizeDialogWidth" label="宽度 px" type="number" inputmode="numeric" min="16" max="4096" step="1"></md-outlined-text-field>
+          <md-outlined-text-field id="docSizeDialogHeight" label="高度 px" type="number" inputmode="numeric" min="16" max="4096" step="1"></md-outlined-text-field>
         </div>
-        <label class="native-check doc-size-lock"><input id="docSizeDialogLock" type="checkbox" checked><span>锁定当前宽高比</span></label>
-        <div class="preset-row" id="docSizeDialogPresets">
-          <md-gb-button type="button" color="text" size="xs" data-doc-size-preset="1080x1080">方形 · 1080×1080</md-gb-button>
-          <md-gb-button type="button" color="text" size="xs" data-doc-size-preset="1080x1350">竖版 · 4:5</md-gb-button>
-          <md-gb-button type="button" color="text" size="xs" data-doc-size-preset="1600x900">横版 · 16:9</md-gb-button>
-          <md-gb-button type="button" color="text" size="xs" data-doc-size-preset="1920x1080">桌面 · 1920×1080</md-gb-button>
+        <div class="m3-switch-row doc-size-lock">
+          <span>锁定当前宽高比</span>
+          <md-gb-switch id="docSizeDialogLock" selected aria-label="锁定当前宽高比"></md-gb-switch>
+        </div>
+        <div class="doc-preset-grid" id="docSizeDialogPresets">
+          <button type="button" class="doc-preset-btn" data-doc-size-preset="1080x1080"><strong>方形 1:1</strong><span>1080 × 1080</span></button>
+          <button type="button" class="doc-preset-btn" data-doc-size-preset="1080x1350"><strong>竖图 4:5</strong><span>1080 × 1350</span></button>
+          <button type="button" class="doc-preset-btn" data-doc-size-preset="1400x900"><strong>明信片 / QSL</strong><span>1400 × 900</span></button>
+          <button type="button" class="doc-preset-btn" data-doc-size-preset="1440x1080"><strong>小红书 4:3</strong><span>1440 × 1080</span></button>
+          <button type="button" class="doc-preset-btn" data-doc-size-preset="1600x900"><strong>横版 16:9</strong><span>1600 × 900</span></button>
+          <button type="button" class="doc-preset-btn" data-doc-size-preset="1920x1080"><strong>桌面壁纸</strong><span>1920 × 1080</span></button>
         </div>
       </div>
       <div slot="actions" class="dialog-actions">
-        <md-gb-button id="docSizeDialogCancel" type="button" color="text" size="sm">取消</md-gb-button>
-        <md-gb-button id="docSizeDialogApply" type="button" color="filled" size="sm">应用到画板</md-gb-button>
+        <md-gb-button id="docSizeDialogCancel" type="button" color="text" size="sm" aria-label="取消">取消</md-gb-button>
+        <md-gb-button id="docSizeDialogApply" type="button" color="filled" size="sm" aria-label="应用尺寸">应用</md-gb-button>
       </div>
     </md-dialog>
 
-    <md-dialog id="shapeLibraryDialog">
-      <div slot="headline">形状库</div>
+    <md-dialog id="shapeLibraryDialog" quick aria-label="选择形状">
+      <div slot="headline" class="dialog-head-row">
+        <span>选择形状</span>
+        <button id="shapeLibraryCloseX" type="button" class="icon-btn sm" aria-label="关闭">
+          <span class="ms-icon" aria-hidden="true">close</span>
+        </button>
+      </div>
       <div slot="content">
-        <p class="dialog-lede">除了 MD3 Expressive，也有常用的基础形状和线条：矩形、圆角矩形、椭圆、菱形、三角形、星形，以及圆头的直线、箭头。想随手画曲线就用工具栏的「自由手绘」：在画板按住拖，手势怎么弯就怎么弯。</p>
-        <p class="shape-section-label">基础形状与线条</p>
-        <div id="basicShapeGrid" class="shape-library-grid" role="listbox" aria-label="基础形状与线条"></div>
-        <p class="shape-section-label">MD3 Expressive · 35 个官方形状</p>
-        <div id="shapeLibraryGrid" class="shape-library-grid" role="listbox" aria-label="MD3 Expressive 形状"></div>
+        <p class="shape-section-label">基础形状</p>
+        <div id="basicShapeGrid" class="shape-library-grid" role="listbox" aria-label="基础形状"></div>
+        <p class="shape-section-label">灵动异形</p>
+        <div id="shapeLibraryGrid" class="shape-library-grid" role="listbox" aria-label="灵动异形"></div>
       </div>
       <div slot="actions" class="dialog-actions">
-        <md-gb-button id="shapeLibraryClose" type="button" color="text" size="sm">关闭</md-gb-button>
+        <md-gb-button id="shapeLibraryClose" type="button" color="text" size="sm" aria-label="关闭">关闭</md-gb-button>
       </div>
     </md-dialog>
-    <md-dialog id="resetDocDialog">
-      <div slot="headline">重置画板草稿？</div>
-      <div slot="content">当前画板上的图层和画板尺寸会清空；色源和已保存的主题快照不会受影响。</div>
+
+    <md-dialog id="resetDocDialog" quick aria-label="重置画板">
+      <div slot="headline">清空当前画板？</div>
+      <div slot="content">当前画板上的所有图层会被清空；已上传的图片和保存的配色不会受影响。</div>
       <div slot="actions" class="dialog-actions">
-        <md-gb-button id="resetDocCancel" type="button" color="text" size="sm">取消</md-gb-button>
-        <md-gb-button id="resetDocConfirm" type="button" color="filled" size="sm">重置画板</md-gb-button>
+        <md-gb-button id="resetDocCancel" type="button" color="text" size="sm" aria-label="取消">取消</md-gb-button>
+        <md-gb-button id="resetDocConfirm" type="button" color="filled" size="sm" aria-label="确认重置">清空画板</md-gb-button>
       </div>
     </md-dialog>
-    <noscript><p class="noscript">这个实验需要 JavaScript 才能在本机取色。</p></noscript>
+
+    <noscript><p class="noscript">需要开启 JavaScript 才能使用小画板。</p></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

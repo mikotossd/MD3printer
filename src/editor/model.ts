@@ -1,4 +1,7 @@
-import type { ArtDocument, ImageLayer, Layer, LayerBase, Paint, PathLayer, ShapeLayer, TextLayer } from '../types';
+import type { ArtDocument, GradientPaint, ImageAdjustments, ImageBlendMode, ImageChromaKey, ImageLayer, Layer, LayerBase, Paint, PathLayer, ShapeLayer, SolidPaint, TextLayer } from '../types';
+import { FONT_FAMILIES } from './fonts';
+
+export { FONT_FAMILIES };
 
 export const MIN_ARTBOARD_SIZE = 16;
 export const MAX_ARTBOARD_SIZE = 4096;
@@ -6,15 +9,16 @@ export const SIZE_PRESETS = [
   { width: 1080, height: 1080, label: '方图 · 1080×1080' },
   { width: 1080, height: 1350, label: '竖图 · 1080×1350' },
   { width: 1600, height: 900, label: '封面 · 1600×900' },
+  { width: 1400, height: 900, label: '明信片 / QSL · 1400×900' },
 ];
 
 export const ROLE_OPTIONS = [
   { role: 'surface', label: '画板底色' },
-  { role: 'surface-container-lowest', label: '最浅底色' },
-  { role: 'surface-container-low', label: '浅底色' },
-  { role: 'surface-container', label: '底色' },
-  { role: 'surface-container-high', label: '深底色' },
-  { role: 'surface-container-highest', label: '最深底色' },
+  { role: 'surface-container-lowest', label: '表面底色 1' },
+  { role: 'surface-container-low', label: '表面底色 2' },
+  { role: 'surface-container', label: '表面底色 3' },
+  { role: 'surface-container-high', label: '表面底色 4' },
+  { role: 'surface-container-highest', label: '表面底色 5' },
   { role: 'on-surface', label: '主文字' },
   { role: 'on-surface-variant', label: '次文字' },
   { role: 'primary', label: '主色' },
@@ -33,6 +37,67 @@ export const ROLE_OPTIONS = [
   { role: 'error-container', label: '错误浅底' },
 ];
 
+export function roleOptionsForMode(isDark: boolean): Array<{ role: string; label: string }> {
+  const surfaceLabels = isDark
+    ? {
+        'surface-container-lowest': '深底 1（最暗）',
+        'surface-container-low': '深底 2（较暗）',
+        'surface-container': '深底 3（中灰）',
+        'surface-container-high': '深底 4（略亮）',
+        'surface-container-highest': '深底 5（较亮）',
+      }
+    : {
+        'surface-container-lowest': '浅底 1（最亮）',
+        'surface-container-low': '浅底 2（较亮）',
+        'surface-container': '浅底 3（柔和）',
+        'surface-container-high': '浅底 4（略深）',
+        'surface-container-highest': '浅底 5（较深）',
+      };
+  return ROLE_OPTIONS.map((opt) => ({
+    role: opt.role,
+    label: (surfaceLabels as Record<string, string>)[opt.role] ?? opt.label,
+  }));
+}
+
+export interface GradientPreset {
+  id: string;
+  label: string;
+  paint: GradientPaint;
+}
+
+export const GRADIENT_PRESETS: readonly GradientPreset[] = [
+  {
+    id: 'primary-tertiary',
+    label: '主色 → 强调',
+    paint: { kind: 'gradient', gradientType: 'linear', angle: 135, from: { kind: 'role', role: 'primary' }, to: { kind: 'role', role: 'tertiary' } },
+  },
+  {
+    id: 'soft-containers',
+    label: '柔光浅底',
+    paint: { kind: 'gradient', gradientType: 'linear', angle: 135, from: { kind: 'role', role: 'primary-container' }, to: { kind: 'role', role: 'tertiary-container' } },
+  },
+  {
+    id: 'primary-secondary',
+    label: '主色 → 辅色',
+    paint: { kind: 'gradient', gradientType: 'linear', angle: 90, from: { kind: 'role', role: 'primary' }, to: { kind: 'role', role: 'secondary' } },
+  },
+  {
+    id: 'surface-glow',
+    label: '底色微光',
+    paint: { kind: 'gradient', gradientType: 'linear', angle: 180, from: { kind: 'role', role: 'surface' }, to: { kind: 'role', role: 'primary-container' } },
+  },
+  {
+    id: 'tertiary-soft',
+    label: '强调 → 浅底',
+    paint: { kind: 'gradient', gradientType: 'linear', angle: 45, from: { kind: 'role', role: 'tertiary' }, to: { kind: 'role', role: 'primary-container' } },
+  },
+  {
+    id: 'radial-halo',
+    label: '径向柔晕',
+    paint: { kind: 'gradient', gradientType: 'radial', angle: 0, from: { kind: 'role', role: 'tertiary-container' }, to: { kind: 'role', role: 'primary-container' } },
+  },
+];
+
 export interface BasicShapeSpec { name: string; label: string; stroke?: boolean; roundable?: boolean; }
 export const BASIC_SHAPE_SPECS: BasicShapeSpec[] = [
   { name: 'basic-rect', label: '矩形', roundable: true },
@@ -47,8 +112,6 @@ export const BASIC_SHAPE_SPECS: BasicShapeSpec[] = [
   { name: 'basic-arrow', label: '箭头', stroke: true },
 ];
 export function basicShapeSpec(name: string | undefined): BasicShapeSpec | null { return BASIC_SHAPE_SPECS.find((spec) => spec.name === name) ?? null; }
-
-export const FONT_FAMILIES = ['Roboto Flex', 'Noto Sans SC'];
 
 export function createEmptyDocument(): ArtDocument {
   return { width: 1080, height: 1080, background: { kind: 'role', role: 'surface' }, layers: [] };
@@ -67,11 +130,69 @@ export function normalizeDocument(input: unknown): ArtDocument {
 
 function clamp(value: number, min: number, max: number): number { return Math.min(max, Math.max(min, value)); }
 
+function normalizeSolidPaint(value: unknown, fallback: SolidPaint): SolidPaint {
+  if (value && typeof value === 'object') {
+    const candidate = value as Partial<SolidPaint>;
+    if (candidate.kind === 'role' && typeof candidate.role === 'string') return { kind: 'role', role: candidate.role };
+    if (candidate.kind === 'custom' && typeof candidate.hex === 'string') return { kind: 'custom', hex: candidate.hex };
+  }
+  return fallback;
+}
+
+function normalizeHexColor(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const raw = value.trim().replace(/^#/, '');
+  if (/^[0-9a-fA-F]{3}$/.test(raw)) return '#' + raw.split('').map((c) => c + c).join('').toUpperCase();
+  if (/^[0-9a-fA-F]{6}$/.test(raw)) return '#' + raw.toUpperCase();
+  return fallback;
+}
+
+const VALID_BLEND_MODES = new Set<ImageBlendMode>(['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten']);
+
+function normalizeChromaKey(value: unknown): ImageChromaKey | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Partial<ImageChromaKey>;
+  return {
+    enabled: raw.enabled === true,
+    color: normalizeHexColor(raw.color, '#FFFFFF'),
+    tolerance: clamp(Number.isFinite(raw.tolerance) ? Number(raw.tolerance) : 24, 0, 100),
+    softness: clamp(Number.isFinite(raw.softness) ? Number(raw.softness) : 18, 0, 100),
+    despill: clamp(Number.isFinite(raw.despill) ? Number(raw.despill) : 25, 0, 100),
+    contiguous: raw.contiguous !== false,
+  };
+}
+
+function normalizeImageAdjustments(value: unknown): ImageAdjustments | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Partial<ImageAdjustments>;
+  return {
+    brightness: clamp(Number(raw.brightness) || 0, -100, 100),
+    contrast: clamp(Number(raw.contrast) || 0, -100, 100),
+    saturation: clamp(Number(raw.saturation) || 0, -100, 100),
+    hue: clamp(Number(raw.hue) || 0, -180, 180),
+    temperature: clamp(Number(raw.temperature) || 0, -100, 100),
+    exposure: clamp(Number(raw.exposure) || 0, -100, 100),
+    grayscale: raw.grayscale === true,
+    invert: raw.invert === true,
+  };
+}
+
 function normalizePaint(value: unknown, fallback: Paint): Paint {
   if (value && typeof value === 'object') {
     const candidate = value as Partial<Paint>;
+    if (candidate.kind === 'none') return { kind: 'none' };
     if (candidate.kind === 'role' && typeof candidate.role === 'string') return { kind: 'role', role: candidate.role };
     if (candidate.kind === 'custom' && typeof candidate.hex === 'string') return { kind: 'custom', hex: candidate.hex };
+    if (candidate.kind === 'gradient') {
+      const grad = candidate as Partial<GradientPaint>;
+      return {
+        kind: 'gradient',
+        gradientType: grad.gradientType === 'radial' ? 'radial' : 'linear',
+        angle: ((Number(grad.angle) || 0) % 360 + 360) % 360,
+        from: normalizeSolidPaint(grad.from, { kind: 'role', role: 'primary' }),
+        to: normalizeSolidPaint(grad.to, { kind: 'role', role: 'tertiary' }),
+      };
+    }
   }
   return fallback;
 }
@@ -102,15 +223,49 @@ function normalizeLayer(layer: Layer): Layer {
     shadowBlur: clamp(Number(layer.shadowBlur) || 0, 0, 120),
     shadowOffsetX: clamp(Number(layer.shadowOffsetX) || 0, -200, 200),
     shadowOffsetY: clamp(Number(layer.shadowOffsetY) || 0, -200, 200),
+    shadowColor: normalizeHexColor(layer.shadowColor, '#000000'),
+    shadowOpacity: clamp(Number.isFinite(layer.shadowOpacity) ? Number(layer.shadowOpacity) : 0.28, 0, 1),
   };
   if (layer.kind === 'text') {
-    return { ...base, kind: 'text', text: String(layer.text ?? ''), fontFamily: layer.fontFamily === 'Noto Sans SC' ? 'Noto Sans SC' : 'Roboto Flex', fontSize: clamp(Number(layer.fontSize) || 48, 8, 512), fontWeight: Number(layer.fontWeight) || 700, lineHeight: clamp(Number(layer.lineHeight) || 1.2, 0.7, 3), textAlign: layer.textAlign === 'center' || layer.textAlign === 'right' ? layer.textAlign : 'left', color: normalizePaint(layer.color, { kind: 'role', role: 'on-surface' }), stroke: layer.stroke ? normalizePaint(layer.stroke, { kind: 'role', role: 'outline' }) : null, strokeWidth: clamp(Number(layer.strokeWidth) || 0, 0, 80), strokeStyle: layer.strokeStyle === 'dashed' || layer.strokeStyle === 'dotted' ? layer.strokeStyle : 'solid' };
+    const fontFamily = typeof layer.fontFamily === 'string' && layer.fontFamily.trim() ? layer.fontFamily.trim() : 'Roboto Flex';
+    return {
+      ...base,
+      kind: 'text',
+      text: String(layer.text ?? ''),
+      fontFamily,
+      fontSize: clamp(Number(layer.fontSize) || 48, 8, 512),
+      fontWeight: Number(layer.fontWeight) || 700,
+      fontStyle: layer.fontStyle === 'italic' ? 'italic' : 'normal',
+      underline: layer.underline === true,
+      letterSpacing: clamp(Number(layer.letterSpacing) || 0, -10, 60),
+      lineHeight: clamp(Number(layer.lineHeight) || 1.2, 0.7, 3),
+      textAlign: layer.textAlign === 'center' || layer.textAlign === 'right' ? layer.textAlign : 'left',
+      color: normalizePaint(layer.color, { kind: 'role', role: 'on-surface' }),
+      stroke: layer.stroke ? normalizePaint(layer.stroke, { kind: 'role', role: 'outline' }) : null,
+      strokeWidth: clamp(Number(layer.strokeWidth) || 0, 0, 80),
+      strokeStyle: layer.strokeStyle === 'dashed' || layer.strokeStyle === 'dotted' ? layer.strokeStyle : 'solid',
+    };
   }
   if (layer.kind === 'image') {
     const fit = layer.imageFit === 'cover' || layer.imageFit === 'stretch' ? layer.imageFit : 'contain';
     let crop = null;
     if (layer.crop && typeof layer.crop === 'object') { const x = clamp(Number(layer.crop.x) || 0, 0, 1), y = clamp(Number(layer.crop.y) || 0, 0, 1); crop = { x, y, width: clamp(Number(layer.crop.width) || 1, 0.01, 1 - x), height: clamp(Number(layer.crop.height) || 1, 0.01, 1 - y) }; }
-    return { ...base, kind: 'image', sourceId: typeof layer.sourceId === 'string' ? layer.sourceId : '', imageFit: fit, cornerRadius: Math.max(0, Number(layer.cornerRadius) || 0), crop, stroke: layer.stroke ? normalizePaint(layer.stroke, { kind: 'role', role: 'outline' }) : null, strokeWidth: clamp(Number(layer.strokeWidth) || 0, 0, 80), strokeStyle: layer.strokeStyle === 'dashed' || layer.strokeStyle === 'dotted' ? layer.strokeStyle : 'solid' };
+    const maskShape = typeof layer.maskShape === 'string' && layer.maskShape.trim() ? layer.maskShape.trim() : null;
+    return {
+      ...base,
+      kind: 'image',
+      sourceId: typeof layer.sourceId === 'string' ? layer.sourceId : '',
+      imageFit: fit,
+      cornerRadius: Math.max(0, Number(layer.cornerRadius) || 0),
+      crop,
+      maskShape,
+      stroke: layer.stroke ? normalizePaint(layer.stroke, { kind: 'role', role: 'outline' }) : null,
+      strokeWidth: clamp(Number(layer.strokeWidth) || 0, 0, 80),
+      strokeStyle: layer.strokeStyle === 'dashed' || layer.strokeStyle === 'dotted' ? layer.strokeStyle : 'solid',
+      blendMode: layer.blendMode && VALID_BLEND_MODES.has(layer.blendMode) ? layer.blendMode : 'source-over',
+      chromaKey: normalizeChromaKey(layer.chromaKey),
+      adjustments: normalizeImageAdjustments(layer.adjustments),
+    };
   }
   if (layer.kind === 'path') {
     const points = Array.isArray(layer.points) ? layer.points.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)).slice(0, 1600).map((p) => ({ x: clamp(Number(p.x), 0, 1), y: clamp(Number(p.y), 0, 1) })) : [];
@@ -127,22 +282,40 @@ export function cloneDocument(doc: ArtDocument): ArtDocument {
 
 export function cloneLayer<T extends Layer>(layer: T): T { return structuredClone(layer); }
 
+export function solidPaintHex(paint: SolidPaint, tokens: Record<string, string>): string {
+  if (paint.kind === 'custom') return paint.hex;
+  return tokens[paint.role] ?? '#000000';
+}
+
 export function paintHex(paint: Paint, tokens: Record<string, string>): string {
+  if (paint.kind === 'none') return 'transparent';
+  if (paint.kind === 'gradient') return solidPaintHex(paint.from, tokens);
   if (paint.kind === 'custom') return paint.hex;
   return tokens[paint.role] ?? '#000000';
 }
 
 export function formatPaint(paint: Paint, tokens: Record<string, string>): string {
+  if (paint.kind === 'none') return '无填充';
+  if (paint.kind === 'gradient') {
+    return (paint.gradientType === 'radial' ? '径向渐变 ' : '线性渐变 ') + solidPaintHex(paint.from, tokens) + ' → ' + solidPaintHex(paint.to, tokens);
+  }
   return paint.kind === 'role' ? paint.role + ' · ' + paintHex(paint, tokens) : '自定义 · ' + paint.hex;
 }
 
+function paintHasCustom(paint: Paint | null | undefined): boolean {
+  if (!paint || paint.kind === 'none') return false;
+  if (paint.kind === 'custom') return true;
+  if (paint.kind === 'gradient') return paint.from.kind === 'custom' || paint.to.kind === 'custom';
+  return false;
+}
+
 export function countCustomPaints(doc: ArtDocument): number {
-  let count = doc.background.kind === 'custom' ? 1 : 0;
+  let count = paintHasCustom(doc.background) ? 1 : 0;
   for (const layer of doc.layers) {
-    if (layer.kind === 'text' && layer.color.kind === 'custom') count += 1;
-    if (isShapeLayer(layer) && layer.fill.kind === 'custom') count += 1;
-    if (isShapeLayer(layer) && layer.stroke?.kind === 'custom') count += 1;
-    if (layer.kind === 'path' && layer.stroke.kind === 'custom') count += 1;
+    if (layer.kind === 'text' && paintHasCustom(layer.color)) count += 1;
+    if (isShapeLayer(layer) && paintHasCustom(layer.fill)) count += 1;
+    if (isShapeLayer(layer) && paintHasCustom(layer.stroke)) count += 1;
+    if (layer.kind === 'path' && paintHasCustom(layer.stroke)) count += 1;
   }
   return count;
 }
@@ -153,15 +326,23 @@ export function getLayer(doc: ArtDocument, id: string | null): Layer | null {
 
 export function layerTopToBottom(doc: ArtDocument): Layer[] { return [...doc.layers].reverse(); }
 
-export function hitTest(doc: ArtDocument, x: number, y: number): Layer | null {
+export function hitTest(doc: ArtDocument, x: number, y: number, hitPad = 0): Layer | null {
   for (let i = doc.layers.length - 1; i >= 0; i -= 1) {
     const layer = doc.layers[i];
     if (!layer.visible || layer.locked) continue;
     let px = x, py = y; const angle = layerRotation(layer);
     if (angle) { const centerX = layer.x + layer.width / 2, centerY = layer.y + layer.height / 2; const p = rotatePoint(x, y, centerX, centerY, -angle); px = p.x; py = p.y; }
-    if (px >= layer.x && px <= layer.x + layer.width && py >= layer.y && py <= layer.y + layer.height) return layer;
+    const pad = Math.max(
+      hitPad,
+      layer.kind === 'path' ? Math.max(8, layer.strokeWidth / 2) : (layer.width < 24 || layer.height < 24 ? 8 : 0),
+    );
+    if (px >= layer.x - pad && px <= layer.x + layer.width + pad && py >= layer.y - pad && py <= layer.y + layer.height + pad) return layer;
   }
   return null;
+}
+
+export function stripCopySuffix(name: string): string {
+  return name.replace(/(?:\s+副本)+(?:\s+\d+)?$/, '').replace(/\s+\d+$/, '').trim() || name.trim();
 }
 
 export function nextLayerName(doc: ArtDocument, base: string): string {
@@ -312,7 +493,8 @@ export function makeShapeLayer(doc: ArtDocument, kind: 'rect' | 'ellipse', x: nu
 export function makeImageLayer(doc: ArtDocument, sourceId: string, name: string, x: number, y: number, width: number, height: number): ImageLayer {
   return {
     id: 'layer-' + makeLocalId(), kind: 'image', name: nextLayerName(doc, '图片 · ' + name),
-    x, y, width, height, opacity: 1, visible: true, locked: false, rotation: 0, sourceId, imageFit: 'contain', cornerRadius: 32,
+    x, y, width, height, opacity: 1, visible: true, locked: false, rotation: 0, sourceId, imageFit: 'contain', cornerRadius: 0,
+    blendMode: 'source-over',
   };
 }
 
